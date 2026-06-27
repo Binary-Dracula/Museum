@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="museum_navy">#0F2942</color>
+    <color name="museum_navy_dark">#081A2E</color>
+    <color name="museum_gold">#D7A64A</color>
+    <color name="museum_surface">#F6F1E8</color>
+    <color name="museum_surface_dark">#101923</color>
+    <color name="museum_text_primary">#172331</color>
+    <color name="museum_text_inverse">#F8FBFF</color>
+    <color name="museum_error">#B3261E</color>
+    <color name="museum_outline">#C7B9A0</color>
+    <color name="black">#FF000000</color>
+    <color name="white">#FFFFFFFF</color>
+</resources>

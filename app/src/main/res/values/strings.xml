@@ -1,0 +1,11 @@
+<resources>
+    <string name="app_name">Museum</string>
+    <string name="splash_title">Museum Guide</string>
+    <string name="splash_subtitle">AI-powered museum guidance starts here.</string>
+    <string name="splash_loading">Preparing startup services…</string>
+    <string name="splash_retry">Retry</string>
+    <string name="splash_error_title">Initialization failed</string>
+    <string name="login_placeholder_title">Login Placeholder</string>
+    <string name="login_placeholder_message">Authentication screens will be implemented in the next phase.</string>
+    <string name="login_placeholder_hint">Splash is wired and the application container is initialized.</string>
+</resources>
