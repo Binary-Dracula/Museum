@@ -1,0 +1,96 @@
+# 技术报告
+
+## 一、系统架构
+
+本系统整体架构采用 **前端移动应用 + 云端人工智能服务** 的模式。移动端应用由 Android 原生技术开发，主要负责用户交互、图像采集与上传、结果展示等功能；云端则集成 **科大讯飞星火多模态大模型** 和 **可灵 AI 图生视频平台**，分别承担图像理解和视频生成的任务。应用通过 HTTP/HTTPS 接口与云端交互，形成“采集—处理—反馈”的完整闭环。
+
+架构分为以下几个层次：
+
+1. **展示层（UI 层）**：负责用户界面设计与交互，包括图片选择界面、结果展示界面和视频播放界面。
+2. **逻辑层（业务层）**：通过 Kotlin 编写的控制逻辑，调用 Jetpack ViewModel、LiveData 管理数据流转。
+3. **数据层（网络与存储层）**：包括 SAF 框架获取本地文件的权限管理、图片编码与上传、API 接口调用，以及视频文件的本地缓存与播放。
+
+## 二、功能模块（按 Activity 划分）
+
+1. **图片选择与拍摄模块（ImageSelectActivity）**
+
+   * **功能**：允许用户从相册中选择图片或直接拍照。
+   * **关键技术点**：使用 Android **SAF（Storage Access Framework）** 与 **CameraX API**，保证在 Android 10+ 系统中安全获取媒体文件。
+   * **代码示例**：
+
+     ```kotlin
+     val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+         type = "image/*"
+         addCategory(Intent.CATEGORY_OPENABLE)
+     }
+     startActivityForResult(intent, REQUEST_CODE_PICK_IMAGE)
+     ```
+
+2. **图像上传与理解模块（AnalyzeActivity）**
+
+   * **功能**：将用户选择的图片上传至 **科大讯飞星火大模型**，获取 AI 生成的文字描述。
+   * **关键技术点**：
+
+     * 图片转为 Base64，保证在网络传输中安全。
+     * 调用 **星火 API** 的多模态接口，结合图像和文本输入，返回识别结果。
+   * **代码示例**：
+
+     ```kotlin
+     val base64Image = Base64.encodeToString(imageBytes, Base64.DEFAULT)
+     val requestBody = RequestBody.create("application/json".toMediaType(), json)
+     val response = httpClient.newCall(request).execute()
+     ```
+
+3. **视频生成与展示模块（VideoActivity）**
+
+   * **功能**：将星火返回的描述传递给 **可灵 AI**，生成 10 秒视频并播放。
+   * **关键技术点**：
+
+     * 调用可灵的图生视频 API，传入文本脚本生成视频。
+     * 使用 **ExoPlayer** 播放视频，保证流畅体验。
+   * **代码示例**：
+
+     ```kotlin
+     val player = ExoPlayer.Builder(this).build()
+     player.setMediaItem(MediaItem.fromUri(videoUri))
+     player.prepare()
+     player.play()
+     ```
+
+## 三、关键技术点
+
+1. **Android SAF 框架**
+
+   * 解决了传统存储权限在 Android 10+ 的兼容性问题，保证用户文件访问的安全合规。
+
+2. **多模态大模型调用**
+
+   * 科大讯飞星火大模型支持图文混合输入，能够在识别图像物体的同时，生成语义化的背景描述，是本项目实现智能化的核心。
+
+3. **AI 生成视频技术**
+
+   * 可灵 AI 提供从文本生成短视频的能力，增强了用户体验的沉浸感，展示了人工智能在文化与娱乐领域的应用潜力。
+
+4. **多媒体播放技术**
+
+   * 采用 ExoPlayer 替代系统自带播放器，支持多格式视频文件与流媒体，确保跨机型兼容。
+
+5. **TTS文本转语音技术**
+
+   * 采用Android原生的TTS技术, 实现文本阅读功能
+
+6. **Google Map搜索功能**
+
+   * 采用手机自带的Google Map搜索附近博物馆
+
+技术文档
+讯飞星火大模型
+https://www.xfyun.cn/doc/spark/ImageUnderstanding_Android.html
+
+可灵AI
+https://app.klingai.com/cn/dev/document-api/apiReference/model/textToVideo
+https://app.klingai.com/cn/dev/document-api/apiReference/model/imageToVideo
+
+
+
+

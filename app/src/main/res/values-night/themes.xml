@@ -1,23 +1,16 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
+    <!-- Base application theme. -->
     <style name="Theme.Museum" parent="Theme.MaterialComponents.DayNight.NoActionBar">
-        <item name="colorPrimary">@color/museum_gold</item>
-        <item name="colorPrimaryVariant">@color/museum_navy</item>
-        <item name="colorOnPrimary">@color/museum_navy_dark</item>
-        <item name="colorSecondary">@color/museum_gold</item>
-        <item name="colorSecondaryVariant">@color/museum_gold</item>
-        <item name="colorOnSecondary">@color/museum_navy_dark</item>
-        <item name="colorSurface">@color/museum_surface_dark</item>
-        <item name="android:colorBackground">@color/museum_surface_dark</item>
-        <item name="android:statusBarColor">@color/museum_navy_dark</item>
-        <item name="android:navigationBarColor">@color/museum_navy_dark</item>
-        <item name="android:windowLightStatusBar">false</item>
-        <item name="android:windowLightNavigationBar">false</item>
-    </style>
-
-    <style name="Theme.Museum.Splash" parent="Theme.SplashScreen">
-        <item name="windowSplashScreenBackground">@color/museum_navy_dark</item>
-        <item name="windowSplashScreenAnimatedIcon">@mipmap/ic_launcher</item>
-        <item name="windowSplashScreenIconBackgroundColor">@color/museum_gold</item>
-        <item name="postSplashScreenTheme">@style/Theme.Museum</item>
+        <!-- Primary brand color. -->
+        <item name="colorPrimary">@color/purple_200</item>
+        <item name="colorPrimaryVariant">@color/purple_700</item>
+        <item name="colorOnPrimary">@color/black</item>
+        <!-- Secondary brand color. -->
+        <item name="colorSecondary">@color/teal_200</item>
+        <item name="colorSecondaryVariant">@color/teal_200</item>
+        <item name="colorOnSecondary">@color/black</item>
+        <!-- Status bar color. -->
+        <item name="android:statusBarColor">?attr/colorPrimaryVariant</item>
+        <!-- Customize your theme here. -->
     </style>
 </resources>

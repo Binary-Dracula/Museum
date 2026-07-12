@@ -1,0 +1,21 @@
+<resources>
+    <string-array name="language_options">
+        <item>English</item>
+        <item>Chinese</item>
+        <item>Spanish</item>
+        <item>French</item>
+        <item>Deutsch (German)</item>
+        <item>Japanese</item>
+        <item>Korean</item>
+    </string-array>
+
+    <string-array name="language_values_english">
+        <item>English</item>
+        <item>Chinese</item>
+        <item>Spanish</item>
+        <item>French</item>
+        <item>German</item>
+        <item>Japanese</item>
+        <item>Korean</item>
+    </string-array>
+</resources>

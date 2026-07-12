@@ -1,11 +1,222 @@
 <resources>
     <string name="app_name">Museum</string>
-    <string name="splash_title">Museum Guide</string>
-    <string name="splash_subtitle">AI-powered museum guidance starts here.</string>
-    <string name="splash_loading">Preparing startup services…</string>
-    <string name="splash_retry">Retry</string>
-    <string name="splash_error_title">Initialization failed</string>
-    <string name="login_placeholder_title">Login Placeholder</string>
-    <string name="login_placeholder_message">Authentication screens will be implemented in the next phase.</string>
-    <string name="login_placeholder_hint">Splash is wired and the application container is initialized.</string>
+    <string name="label_username">Username</string>
+    <string name="label_password">Password</string>
+    <string name="label_confirm_password">Confirm Password</string>
+    <string name="button_login">Login</string>
+    <string name="button_register">Register</string>
+    <string name="button_go_to_register">Go to Register</string>
+    <string name="button_go_to_login">Go to Login</string>
+    <string name="dialog_exit_title">Exit Application?</string>
+    <string name="dialog_exit_message">Are you sure you want to exit?</string>
+    <string name="dialog_exit_positive_button">Yes</string>
+    <string name="dialog_exit_negative_button">No</string>
+    <string name="main_activity_text">Main Activity</string>
+    <string name="button_select_image">Select Image</string>
+    <string name="dialog_select_image_title">Choose Image Source</string>
+    <string name="dialog_option_take_photo">Take Photo</string>
+    <string name="dialog_option_choose_gallery">Choose from Gallery</string>
+    <string name="dialog_option_choose_file">Select any file</string>
+    <string name="hint_enter_question">Enter your question (e.g., Describe this image in detail)</string>
+    <string name="dialog_permission_denied_title">Permission Required</string>
+    <string name="dialog_permission_denied_message">Camera permission was previously denied. To take photos, please enable it in the app settings.</string>
+    <string name="dialog_button_settings">Settings</string>
+    <string name="dialog_button_cancel">Cancel</string>
+    <string name="button_go_to_image_understanding">Analyze Image</string>
+    <string name="button_generate_video">Generate Video</string>
+    <string name="button_start_video_generation">Start Video Generation</string>
+    <string name="button_hear_story">Hear Story</string>
+    <string name="button_stop_reading">Stop Reading</string>
+    <string name="guide_generating_message">Generating museum guide…</string>
+    <string name="guide_error_message">Guide generation failed: %1$s</string>
+    <string name="qwen_key_missing_message">Please set your Qwen API key in Settings before scanning artworks.</string>
+    <string name="qwen_config_missing_message">Please set Qwen API Key in Settings before scanning artworks. Workspace ID is optional.</string>
+    <string name="guide_tab_summary">Guide</string>
+    <string name="guide_tab_route">Route</string>
+    <string name="guide_tab_history">History</string>
+    <string name="guide_tab_video">Video</string>
+    <string name="video_intro_text">After Qwen recognition and Room RAG guide are ready, Kling video generation starts automatically. Use the button to retry if needed.</string>
+    <string name="video_saved_message">Video saved: %1$s</string>
+
+    <!-- Strings for Splash Screen -->
+    <string name="splash_title">Get Your Personal Museum Guide !</string>
+    <string name="button_log_in_splash">Log in</string>
+    <string name="button_sign_up">Sign up</string>
+
+    <!-- Strings for new Login Screen -->
+    <string name="login_email_label">Email</string>
+    <string name="login_forgot_password">Forgot Password?</string>
+    <string name="login_continue_button">Continue</string>
+    <string name="login_no_account_prompt">Don\'t have an account?</string>
+
+    <!-- Strings for new Register Screen -->
+    <string name="register_full_name">Full Name</string>
+    <string name="register_region">Region</string>
+    <string name="register_birth_day">Birth day</string>
+    <string name="register_year">Year</string>
+    <string name="register_month">Month</string>
+    <string name="register_day">Day</string>
+    <string name="register_gender">Gender</string>
+    <string name="register_male">Male</string>
+    <string name="register_female">Female</string>
+    <string name="register_interests">Interests</string>
+    <string name="register_interests_hint">Artist &amp; Design</string>
+    <string name="register_ai_prompt">The AI will personalize content based on the information.</string>
+
+    <!-- Strings for Home Screen -->
+    <string name="home_title">Home</string>
+    <string name="home_subtitle">Choose a museum, scan artwork, and continue the visit with AI guidance.</string>
+    <string name="home_current_museum">Current Museum Guide</string>
+    <string name="home_switch_museum">Change</string>
+    <string name="home_highlights">Highlight Exhibits</string>
+    <string name="home_visitor_info">Visitor Info</string>
+    <string name="home_route">Recommended Route</string>
+    <string name="home_visit_plan">Visit Plan</string>
+    <string name="home_museum_details">Museum Details</string>
+    <string name="home_collection_themes">Collection Themes</string>
+    <string name="home_featured_works">Featured Works</string>
+    <string name="home_personal_recommendations">Personal Recommendations</string>
+    <string name="home_recommendations_empty">Select a museum first to get personalized route and artwork recommendations.</string>
+    <string name="home_recommendations_no_history">No scan history yet. Start with the museum highlights.</string>
+    <string name="home_recommendations_history_basis">Based on your recent scans: %1$s.</string>
+    <string name="home_recommendations_body">%1$s\n\nRelated artworks and artists: %2$s\n\nShared themes: %3$s\n\nNext route: %4$s\n\nGuide perspective: %5$s · %6$s</string>
+    <string name="home_no_museum_selected">No museum selected</string>
+    <string name="home_no_museum_hint">Open settings to select a museum, guide style, and expert role before starting your visit.</string>
+    <string name="bottom_nav_profile">Profile</string>
+    <string name="bottom_nav_home">Home</string>
+    <string name="bottom_nav_scan">Scan</string>
+
+    <!-- Strings for Profile Screen -->
+    <string name="profile_title">Profile</string>
+    <string name="profile_hi">Hi! 👋</string>
+    <string name="profile_information">Information</string>
+    <string name="profile_guide_summary">Guide Preference</string>
+    <string name="profile_museum_line">Museum: %1$s</string>
+    <string name="profile_style_line">Style: %1$s</string>
+    <string name="profile_role_line">Expert Role: %1$s</string>
+    <string name="profile_language_line">Language: %1$s</string>
+    <string name="profile_scan_history">Scan History</string>
+    <string name="profile_settings">Settings</string>
+
+    <!-- Strings for History Screen -->
+    <string name="history_title">History</string>
+    <string name="history_empty">No artwork recognition history yet. Scan an artwork first, then the generated guide, Room knowledge sources, role, and style will appear here.</string>
+    <string name="history_start_scan">Start Artwork Scan</string>
+
+    <!-- Strings for Settings Screen -->
+    <string name="settings_title">Settings</string>
+    <string name="settings_current_museum">Current Museum</string>
+    <string name="settings_interest_topic">Content Direction</string>
+    <string name="settings_guide_style">Guide Style</string>
+    <string name="settings_expert_role">Expert Role</string>
+    <string name="settings_qwen_region">Qwen Region</string>
+    <string name="settings_qwen_workspace">Qwen Workspace ID</string>
+    <string name="settings_qwen_model">Qwen Vision Model</string>
+    <string name="settings_qwen_api">Qwen API Key</string>
+    <string name="settings_kling_api">Kling API Key</string>
+    <string name="settings_kling_model">Kling Video Model</string>
+    <string name="settings_kling_duration">Kling Video Duration (seconds)</string>
+    <string name="settings_kling_duration_note">Current kling-v3 API supports short clips; this app limits duration to 5, 10, or 15 seconds to avoid request-body errors.</string>
+    <string name="settings_kling_synthesis_url">Kling Task Submit URL</string>
+    <string name="settings_kling_task_url">Kling Task Query URL Base</string>
+    <string name="settings_api_hint">Paste API key here</string>
+    <string name="settings_workspace_hint">Optional workspace ID</string>
+    <string name="settings_kling_model_hint">kling-v3</string>
+    <string name="settings_url_hint">https://...</string>
+    <string name="settings_save">Save Guide Settings</string>
+    <string name="settings_saved">Settings saved</string>
+    <string name="settings_no_options">No options available yet</string>
+
+    <!-- Strings for Scanning Screen -->
+    <string name="scanning_title">Scan Artwork</string>
+    <string name="scanning_source_subtitle">Take a photo or choose an existing image. The app will recognize the artwork with Qwen multimodal AI, match Room knowledge as RAG context, and prepare a Kling video generation flow.</string>
+    <string name="scan_choose_source">Choose Image Source</string>
+    <string name="scan_source_title">Start Artwork Recognition</string>
+    <string name="scan_source_camera">Take Photo</string>
+    <string name="scan_source_gallery">Choose Photo</string>
+    <string name="scan_capture_cancelled">Photo capture cancelled</string>
+    <string name="scan_image_not_selected">No image selected</string>
+    <string name="ai_result_title">AI Artwork Guide</string>
+    <string name="ai_result_subtitle">Qwen recognition + Room RAG + Kling video generation</string>
+    <string name="scan_camera_permission_denied">Camera permission is required to take a photo. You can still choose an existing photo.</string>
+    <string name="scan_camera_unavailable">No camera app is available on this device.</string>
+    <string name="scan_camera_failed">Unable to open camera: %1$s</string>
+    <string name="unknown_error">Unknown error</string>
+    <string name="pipeline_wait_message">AI processing is still running. Please wait for it to finish.</string>
+    <string name="pipeline_loading_hint">Recognition, RAG, guide generation, and video generation run sequentially. Keep this page open.</string>
+    <string name="result_guide_title">Personalized Guide</string>
+    <string name="result_sources_title">Verified Room Sources</string>
+    <string name="result_video_title">Kling Video</string>
+    <string name="result_watch_video">Watch Kling Video</string>
+    <string name="result_retry_video">Retry Video Generation</string>
+    <string name="video_player_title">Kling Video</string>
+    <string name="video_player_ready">16:9 video playback</string>
+    <string name="video_player_loading">Loading video...</string>
+    <string name="video_player_missing">Video file is not available.</string>
+    <string name="video_player_failed">Unable to play this video.</string>
+    <string name="tts_unavailable">Text-to-Speech is unavailable on this device.</string>
+
+    <!-- Strings for Introduction Screen -->
+    <string name="intro_teen_tab_animation">Animation</string>
+    <string name="intro_teen_tab_story">Story</string>
+    <string name="intro_teen_tab_drafts">Drafts</string>
+    <string name="intro_adult_tab_ai_summary">AI Summary</string>
+    <string name="intro_adult_tab_other">Other</string>
+    <string name="intro_elder_tab_voice_guide">Voice Guide</string>
+
+    <!-- Strings for Other Fragment -->
+    <string name="option_animation">Animation</string>
+    <string name="option_drafts">Drafts</string>
+    <string name="option_emotion_wall">Emotion wall</string>
+
+    <!-- Arrays for Register Screen -->
+    <string-array name="region_options">
+        <item>China(mainland)</item>
+        <item>United States</item>
+        <item>United Kingdom</item>
+        <item>Japan</item>
+        <item>France</item>
+    </string-array>
+
+    <string-array name="interests_options">
+        <item>Artist &amp; Design</item>
+        <item>History &amp; Culture</item>
+        <item>Science &amp; Technology</item>
+        <item>Literature &amp; Writing</item>
+        <item>Music &amp; Performing Arts</item>
+    </string-array>
+
+    <string-array name="guide_style_options">
+        <item>Storytelling</item>
+        <item>Accessible</item>
+        <item>Academic</item>
+        <item>Child-friendly</item>
+    </string-array>
+
+    <string-array name="interest_topic_options">
+        <item>Historical Background</item>
+        <item>Art Style Analysis</item>
+        <item>Cultural Meaning</item>
+        <item>Museum Visit Guide</item>
+        <item>Fun Story</item>
+    </string-array>
+
+    <string-array name="expert_role_options">
+        <item>Curator</item>
+        <item>Art Historian</item>
+        <item>Tour Guide</item>
+        <item>Cultural Critic</item>
+    </string-array>
+
+    <string-array name="qwen_region_options">
+        <item>cn-beijing</item>
+        <item>cn-shanghai</item>
+    </string-array>
+
+    <string-array name="qwen_model_options">
+        <item>qwen3-vl-plus</item>
+        <item>qwen3-vl-flash</item>
+        <item>qwen3.7-plus</item>
+    </string-array>
+
 </resources>
