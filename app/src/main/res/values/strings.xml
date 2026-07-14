@@ -149,6 +149,8 @@
     <string name="result_video_title">Kling Video</string>
     <string name="result_watch_video">Watch Kling Video</string>
     <string name="result_retry_video">Retry Video Generation</string>
+    <string name="result_recommendations_title">Recommended Next</string>
+    <string name="result_recommendations_body">Recommended artwork: %1$s\n%2$s\n\nRecommended artist: %3$s\nTry another work by this artist in the current museum: %4$s</string>
     <string name="video_player_title">Kling Video</string>
     <string name="video_player_ready">16:9 video playback</string>
     <string name="video_player_loading">Loading video...</string>

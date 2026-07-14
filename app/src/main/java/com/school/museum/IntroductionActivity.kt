@@ -17,8 +17,11 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.bumptech.glide.Glide
+import com.school.museum.data.local.ArtworkEntity
 import com.school.museum.data.local.RecognitionHistoryEntity
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.Locale
 
@@ -38,10 +41,13 @@ class IntroductionActivity : AppCompatActivity() {
     private lateinit var retryVideoButton: Button
     private lateinit var watchVideoButton: Button
     private lateinit var ttsButton: Button
+    private lateinit var recommendationsTitle: TextView
+    private lateinit var recommendationsText: TextView
     private var tts: TextToSpeech? = null
     private var isSpeaking = false
     private var currentGuide = ""
     private var currentVideoPath: String? = null
+    private var currentRecommendationRecordId: Long? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -74,6 +80,8 @@ class IntroductionActivity : AppCompatActivity() {
         retryVideoButton = findViewById(R.id.retry_video_button)
         watchVideoButton = findViewById(R.id.watch_video_button)
         ttsButton = findViewById(R.id.tts_button)
+        recommendationsTitle = findViewById(R.id.result_recommendations_title)
+        recommendationsText = findViewById(R.id.result_recommendations_text)
     }
 
     private fun configureActions() {
@@ -125,7 +133,64 @@ class IntroductionActivity : AppCompatActivity() {
         currentVideoPath = if (videoReady) path else null
         watchVideoButton.visibility = if (videoReady) View.VISIBLE else View.GONE
         watchVideoButton.isEnabled = videoReady
+        if (currentRecommendationRecordId != record.id) {
+            currentRecommendationRecordId = record.id
+            recommendationsTitle.visibility = View.GONE
+            recommendationsText.visibility = View.GONE
+            loadRecommendations(record)
+        }
     }
+
+    private fun loadRecommendations(record: RecognitionHistoryEntity) {
+        lifecycleScope.launch {
+            val recommendation = withContext(Dispatchers.IO) {
+                buildRecommendation(record)
+            } ?: return@launch
+            if (currentRecommendationRecordId != record.id) return@launch
+            recommendationsTitle.visibility = View.VISIBLE
+            recommendationsText.visibility = View.VISIBLE
+            recommendationsText.text = recommendation
+        }
+    }
+
+    private suspend fun buildRecommendation(record: RecognitionHistoryEntity): String? {
+        val app = application as App
+        app.database.ensureSeeded(app)
+        val artworks = app.database.museumDao().getArtworksByMuseum(record.museumId)
+        if (artworks.isEmpty()) return null
+
+        val recommendedArtwork = artworks
+            .filterNot { it.name.equals(record.artworkName, ignoreCase = true) }
+            .randomOrNull()
+            ?: artworks.random()
+        val recommendedArtist = artworks
+            .map { it.artist.trim() }
+            .filter { it.isNotBlank() }
+            .distinct()
+            .filterNot { it.equals(record.artist, ignoreCase = true) }
+            .randomOrNull()
+            ?: recommendedArtwork.artist
+        val artistArtwork = artworks
+            .filter { it.artist.equals(recommendedArtist, ignoreCase = true) }
+            .filterNot { it.name.equals(recommendedArtwork.name, ignoreCase = true) }
+            .randomOrNull()
+            ?: artworks.firstOrNull { it.artist.equals(recommendedArtist, ignoreCase = true) }
+            ?: recommendedArtwork
+
+        return getString(
+            R.string.result_recommendations_body,
+            recommendedArtwork.name,
+            recommendationDescription(recommendedArtwork),
+            recommendedArtist,
+            artistArtwork.name
+        )
+    }
+
+    private fun recommendationDescription(artwork: ArtworkEntity): String =
+        listOf(artwork.artist, artwork.era, artwork.style)
+            .filter { it.isNotBlank() }
+            .joinToString(" · ")
+            .ifBlank { artwork.description }
 
     private fun startSpeaking() {
         if (currentGuide.isBlank()) return
