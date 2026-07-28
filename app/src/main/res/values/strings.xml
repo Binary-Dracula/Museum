@@ -116,7 +116,7 @@
     <string name="settings_kling_api">Kling API Key</string>
     <string name="settings_kling_model">Kling Video Model</string>
     <string name="settings_kling_duration">Kling Video Duration (seconds)</string>
-    <string name="settings_kling_duration_note">Current kling-v3 API supports short clips; this app limits duration to 5, 10, or 15 seconds to avoid request-body errors.</string>
+    <string name="settings_kling_duration_note">Kling VIDEO 3.0 supports up to 15 seconds. New installations use 15 seconds by default; you can choose 5, 10, or 15 seconds.</string>
     <string name="settings_kling_synthesis_url">Kling Task Submit URL</string>
     <string name="settings_kling_task_url">Kling Task Query URL Base</string>
     <string name="settings_api_hint">Paste API key here</string>
@@ -156,7 +156,13 @@
     <string name="video_player_loading">Loading video...</string>
     <string name="video_player_missing">Video file is not available.</string>
     <string name="video_player_failed">Unable to play this video.</string>
-    <string name="tts_unavailable">Text-to-Speech is unavailable on this device.</string>
+    <string name="tts_unavailable">The system Text-to-Speech engine could not start. Install or enable a speech engine, then try again.</string>
+    <string name="tts_language_data_missing">English speech data is missing. Opening the system speech-data installer.</string>
+    <string name="tts_language_not_supported">The installed Text-to-Speech engine does not support English.</string>
+    <string name="tts_speak_failed">The Text-to-Speech engine could not read this guide.</string>
+    <string name="tts_cloud_preparing">Preparing Qwen cloud voice…</string>
+    <string name="tts_cloud_fallback">System speech is unavailable. Using Qwen cloud voice.</string>
+    <string name="tts_cloud_failed">Cloud Text-to-Speech failed: %1$s</string>
 
     <!-- Strings for Introduction Screen -->
     <string name="intro_teen_tab_animation">Animation</string>

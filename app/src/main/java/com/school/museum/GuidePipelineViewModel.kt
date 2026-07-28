@@ -8,6 +8,7 @@ import android.util.Base64
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.school.museum.data.kling.KlingRuntimeConfig
+import com.school.museum.data.kling.KlingPromptBuilder
 import com.school.museum.data.kling.KlingService
 import com.school.museum.data.local.RecognitionHistoryEntity
 import com.school.museum.data.local.RoomRagRepository
@@ -165,7 +166,19 @@ class GuidePipelineViewModel(application: Application) : AndroidViewModel(applic
                     )
                 }
                 val sourceSummary = rag.chunks.joinToString("\n") { "${it.theme}: ${it.content}" }
-                val videoPrompt = buildVideoPrompt(recognition, guide, sourceSummary)
+                val videoDuration = settings.decodeInt(
+                    AppConstants.KEY_KLING_VIDEO_DURATION_SECONDS,
+                    AppConstants.DEFAULT_KLING_VIDEO_DURATION_SECONDS
+                ).coerceIn(
+                    AppConstants.MIN_KLING_VIDEO_DURATION_SECONDS,
+                    AppConstants.MAX_KLING_V3_VIDEO_DURATION_SECONDS
+                )
+                val videoPrompt = KlingPromptBuilder.build(
+                    recognition = recognition,
+                    guide = guide,
+                    sourceSummary = sourceSummary,
+                    durationSeconds = videoDuration
+                )
                 val record = RecognitionHistoryEntity(
                     createdAt = System.currentTimeMillis(),
                     museumId = resolvedMuseum.id,
@@ -242,8 +255,8 @@ class GuidePipelineViewModel(application: Application) : AndroidViewModel(applic
                     AppConstants.DEFAULT_KLING_TASK_QUERY_URL_BASE
                 ).orEmpty()
             )
-            val prompt = record.videoPrompt ?: buildVideoPrompt(
-                QwenArtworkRecognition(
+            val prompt = KlingPromptBuilder.build(
+                recognition = QwenArtworkRecognition(
                     record.artworkName,
                     record.artist,
                     record.era,
@@ -251,8 +264,9 @@ class GuidePipelineViewModel(application: Application) : AndroidViewModel(applic
                     record.recognitionSummary,
                     emptyList()
                 ),
-                record.guideText,
-                record.sourceSummary
+                guide = record.guideText,
+                sourceSummary = record.sourceSummary,
+                durationSeconds = config.durationSeconds
             )
             setLoading("Preparing the ${config.durationSeconds}-second Kling video...", record)
             withContext(Dispatchers.IO) {
@@ -303,20 +317,6 @@ class GuidePipelineViewModel(application: Application) : AndroidViewModel(applic
             )
         }
     }
-
-    private fun buildVideoPrompt(
-        recognition: QwenArtworkRecognition,
-        guide: String,
-        sourceSummary: String
-    ): String = """
-        Create a vivid museum guide video from the supplied first-frame image of ${recognition.artworkName}.
-        Keep the artwork recognizable, but avoid a static zoom-only shot.
-        If the artwork contains a human face or figure, let the figure subtly come alive as a museum storyteller: natural eye movement, a gentle head turn, soft mouth movement as if speaking one short English welcome line, and a calm expressive gesture.
-        If the artwork is an object, statue, artifact, or scene without a suitable speaking face, create action through warm gallery lighting, a curator's hand pointing at key details, subtle parallax around the object, dust motes, reflections, and focused highlight sweeps.
-        Use cinematic museum lighting, stable composition, realistic motion, and respectful historical atmosphere. No captions, subtitles, logos, UI text, fantasy objects, or modern props.
-        Verified context: ${sourceSummary.take(700)}
-        Narrative mood from the guide: ${guide.take(700)}
-    """.trimIndent()
 
     private fun setLoading(status: String, record: RecognitionHistoryEntity? = _uiState.value.record) {
         _uiState.value = _uiState.value.copy(

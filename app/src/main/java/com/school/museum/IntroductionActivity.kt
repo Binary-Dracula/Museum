@@ -3,7 +3,6 @@ package com.school.museum
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
-import android.speech.tts.TextToSpeech
 import android.view.View
 import android.widget.Button
 import android.widget.ImageButton
@@ -19,11 +18,16 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.bumptech.glide.Glide
 import com.school.museum.data.local.ArtworkEntity
 import com.school.museum.data.local.RecognitionHistoryEntity
+import com.school.museum.data.qwen.QwenRuntimeConfig
+import com.school.museum.data.qwen.QwenTtsService
+import com.school.museum.util.AppTextToSpeech
+import com.school.museum.util.CloudAudioPlayer
+import com.tencent.mmkv.MMKV
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
-import java.util.Locale
 
 class IntroductionActivity : AppCompatActivity() {
     private val viewModel: GuidePipelineViewModel by viewModels()
@@ -43,7 +47,12 @@ class IntroductionActivity : AppCompatActivity() {
     private lateinit var ttsButton: Button
     private lateinit var recommendationsTitle: TextView
     private lateinit var recommendationsText: TextView
-    private var tts: TextToSpeech? = null
+    private lateinit var textToSpeech: AppTextToSpeech
+    private lateinit var cloudAudioPlayer: CloudAudioPlayer
+    private val qwenTtsService = QwenTtsService()
+    private var cloudTtsJob: Job? = null
+    private var cachedCloudGuide = ""
+    private var cachedCloudAudioUrls: List<String> = emptyList()
     private var isSpeaking = false
     private var currentGuide = ""
     private var currentVideoPath: String? = null
@@ -53,6 +62,7 @@ class IntroductionActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_introduction)
         bindViews()
+        configureTextToSpeech()
         configureActions()
 
         val imageUri = intent.getStringExtra(EXTRA_IMAGE_URI)
@@ -104,6 +114,33 @@ class IntroductionActivity : AppCompatActivity() {
         })
     }
 
+    private fun configureTextToSpeech() {
+        cloudAudioPlayer = CloudAudioPlayer(
+            onPlayingChanged = { speaking ->
+                runOnUiThread { updateSpeechButton(speaking) }
+            },
+            onFailure = { message ->
+                runOnUiThread {
+                    updateSpeechButton(false)
+                    Toast.makeText(
+                        this,
+                        getString(R.string.tts_cloud_failed, message),
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+            }
+        )
+        textToSpeech = AppTextToSpeech(
+            context = this,
+            onSpeakingChanged = { speaking ->
+                runOnUiThread { updateSpeechButton(speaking) }
+            },
+            onFailure = { failure ->
+                runOnUiThread { handleTtsFailure(failure) }
+            }
+        )
+    }
+
     private fun render(state: GuidePipelineUiState) {
         loadingOverlay.visibility = if (state.isLoading) View.VISIBLE else View.GONE
         loadingStatus.text = state.status
@@ -125,6 +162,10 @@ class IntroductionActivity : AppCompatActivity() {
         recognitionSummary.text = record.recognitionSummary
         guideText.text = record.guideText
         sourceText.text = record.sourceSummary
+        if (currentGuide != record.guideText) {
+            cachedCloudGuide = ""
+            cachedCloudAudioUrls = emptyList()
+        }
         currentGuide = record.guideText
         ttsButton.isEnabled = currentGuide.isNotBlank()
 
@@ -194,35 +235,81 @@ class IntroductionActivity : AppCompatActivity() {
 
     private fun startSpeaking() {
         if (currentGuide.isBlank()) return
-        if (tts == null) {
-            tts = TextToSpeech(this) { status ->
-                if (status == TextToSpeech.SUCCESS) {
-                    tts?.language = Locale.US
-                    speakNow()
-                } else {
-                    Toast.makeText(this, R.string.tts_unavailable, Toast.LENGTH_SHORT).show()
-                }
-            }
+        if (cachedCloudGuide == currentGuide && cachedCloudAudioUrls.isNotEmpty()) {
+            cloudAudioPlayer.play(cachedCloudAudioUrls)
         } else {
-            speakNow()
+            textToSpeech.speak(currentGuide)
         }
     }
 
-    private fun speakNow() {
-        isSpeaking = true
-        ttsButton.setText(R.string.button_stop_reading)
-        tts?.speak(currentGuide, TextToSpeech.QUEUE_FLUSH, null, "museum_guide")
+    private fun stopSpeaking() {
+        textToSpeech.stop()
+        cloudAudioPlayer.stop()
     }
 
-    private fun stopSpeaking() {
-        isSpeaking = false
-        tts?.stop()
-        ttsButton.setText(R.string.button_hear_story)
+    private fun handleTtsFailure(failure: AppTextToSpeech.Failure) {
+        if (cloudTtsJob?.isActive == true) return
+        Toast.makeText(this, R.string.tts_cloud_fallback, Toast.LENGTH_SHORT).show()
+        startCloudSpeech()
+    }
+
+    private fun startCloudSpeech() {
+        val text = currentGuide
+        if (text.isBlank() || cloudTtsJob?.isActive == true) return
+        ttsButton.isEnabled = false
+        ttsButton.setText(R.string.tts_cloud_preparing)
+        val settings = MMKV.defaultMMKV()
+        val config = QwenRuntimeConfig.fromValues(
+            apiKey = settings.decodeString(
+                AppConstants.KEY_QWEN_API_KEY,
+                AppConstants.DEFAULT_QWEN_API_KEY
+            ),
+            workspaceId = settings.decodeString(AppConstants.KEY_QWEN_WORKSPACE_ID),
+            region = settings.decodeString(
+                AppConstants.KEY_QWEN_REGION,
+                AppConstants.DEFAULT_QWEN_REGION
+            ),
+            model = null
+        )
+        cloudTtsJob = lifecycleScope.launch {
+            runCatching {
+                withContext(Dispatchers.IO) {
+                    qwenTtsService.synthesizeEnglish(config, text)
+                }
+            }.onSuccess { urls ->
+                if (currentGuide != text) return@onSuccess
+                cachedCloudGuide = text
+                cachedCloudAudioUrls = urls
+                ttsButton.isEnabled = true
+                cloudAudioPlayer.play(urls)
+            }.onFailure { error ->
+                updateSpeechButton(false)
+                Toast.makeText(
+                    this@IntroductionActivity,
+                    getString(
+                        R.string.tts_cloud_failed,
+                        error.message ?: getString(R.string.unknown_error)
+                    ),
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+            cloudTtsJob = null
+        }
+    }
+
+    private fun updateSpeechButton(speaking: Boolean) {
+        isSpeaking = speaking
+        ttsButton.isEnabled = currentGuide.isNotBlank()
+        ttsButton.setText(
+            if (speaking) R.string.button_stop_reading
+            else R.string.button_hear_story
+        )
     }
 
     override fun onDestroy() {
-        tts?.stop()
-        tts?.shutdown()
+        cloudTtsJob?.cancel()
+        cloudAudioPlayer.release()
+        textToSpeech.shutdown()
         super.onDestroy()
     }
 

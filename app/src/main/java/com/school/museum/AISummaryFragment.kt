@@ -2,6 +2,7 @@
 
 package com.school.museum
 
+import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.speech.tts.TextToSpeech
@@ -11,6 +12,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
 import android.widget.TextView
+import android.widget.Toast
 import androidx.core.net.toUri
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
@@ -20,13 +22,13 @@ import com.school.museum.data.local.RecognitionHistoryEntity
 import com.school.museum.data.qwen.QwenArtworkRecognition
 import com.school.museum.data.qwen.QwenRuntimeConfig
 import com.school.museum.data.qwen.QwenService
+import com.school.museum.util.AppTextToSpeech
 import com.tencent.mmkv.MMKV
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import java.io.IOException
-import java.util.Locale
 
 class AISummaryFragment : Fragment() {
     private var imageUri: String? = null
@@ -35,7 +37,7 @@ class AISummaryFragment : Fragment() {
     private lateinit var buttonHearStory: Button
     private val service = QwenService()
     private var latestGuideText = ""
-    private var tts: TextToSpeech? = null
+    private lateinit var textToSpeech: AppTextToSpeech
     private var isTtsSpeaking = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -58,10 +60,29 @@ class AISummaryFragment : Fragment() {
         super.onViewCreated(view, savedInstanceState)
         textViewLlmOutput = view.findViewById(R.id.textViewLlmOutput)
         buttonHearStory = view.findViewById(R.id.buttonHearStory)
+        configureTextToSpeech()
         buttonHearStory.setOnClickListener {
             if (isTtsSpeaking) stopReadingStory() else startReadingStory()
         }
         buildGuide()
+    }
+
+    private fun configureTextToSpeech() {
+        textToSpeech = AppTextToSpeech(
+            context = requireContext(),
+            onSpeakingChanged = { speaking ->
+                activity?.runOnUiThread {
+                    isTtsSpeaking = speaking
+                    buttonHearStory.setText(
+                        if (speaking) R.string.button_stop_reading
+                        else R.string.button_hear_story
+                    )
+                }
+            },
+            onFailure = { failure ->
+                activity?.runOnUiThread { handleTtsFailure(failure) }
+            }
+        )
     }
 
     private fun buildGuide() {
@@ -167,38 +188,28 @@ class AISummaryFragment : Fragment() {
 
     private fun startReadingStory() {
         if (latestGuideText.isBlank()) return
-        if (tts == null) {
-            tts = TextToSpeech(requireContext()) { status ->
-                if (status == TextToSpeech.SUCCESS) {
-                    tts?.setLanguage(Locale.US)
-                    speak(latestGuideText)
-                }
-            }
-        } else {
-            speak(latestGuideText)
-        }
-    }
-
-    private fun speak(text: String) {
-        isTtsSpeaking = true
-        buttonHearStory.text = getString(R.string.button_stop_reading)
-        tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "museum_guide")
-        tts?.setOnUtteranceProgressListener(object : android.speech.tts.UtteranceProgressListener() {
-            override fun onStart(utteranceId: String?) = Unit
-            override fun onDone(utteranceId: String?) {
-                activity?.runOnUiThread { stopReadingStory() }
-            }
-            @Deprecated("Deprecated in Android framework")
-            override fun onError(utteranceId: String?) {
-                activity?.runOnUiThread { stopReadingStory() }
-            }
-        })
+        textToSpeech.speak(latestGuideText)
     }
 
     private fun stopReadingStory() {
-        isTtsSpeaking = false
-        buttonHearStory.text = getString(R.string.button_hear_story)
-        tts?.stop()
+        textToSpeech.stop()
+    }
+
+    private fun handleTtsFailure(failure: AppTextToSpeech.Failure) {
+        val message = when (failure) {
+            AppTextToSpeech.Failure.ENGINE_UNAVAILABLE -> R.string.tts_unavailable
+            AppTextToSpeech.Failure.LANGUAGE_DATA_MISSING -> R.string.tts_language_data_missing
+            AppTextToSpeech.Failure.LANGUAGE_NOT_SUPPORTED -> R.string.tts_language_not_supported
+            AppTextToSpeech.Failure.SPEAK_FAILED -> R.string.tts_speak_failed
+        }
+        Toast.makeText(requireContext(), message, Toast.LENGTH_LONG).show()
+        if (failure == AppTextToSpeech.Failure.ENGINE_UNAVAILABLE ||
+            failure == AppTextToSpeech.Failure.LANGUAGE_DATA_MISSING
+        ) {
+            runCatching {
+                startActivity(Intent(TextToSpeech.Engine.ACTION_INSTALL_TTS_DATA))
+            }
+        }
     }
 
     private fun loadImageBytes(uri: Uri): ByteArray {
@@ -211,10 +222,8 @@ class AISummaryFragment : Fragment() {
     }
 
     override fun onDestroyView() {
+        textToSpeech.shutdown()
         super.onDestroyView()
-        tts?.stop()
-        tts?.shutdown()
-        tts = null
     }
 
     private data class GuideData(

@@ -39,6 +39,15 @@ class App : Application(){
             AppConstants.KEY_KLING_VIDEO_DURATION_SECONDS,
             AppConstants.DEFAULT_KLING_VIDEO_DURATION_SECONDS
         )
+        if (!settings.decodeBool(AppConstants.KEY_KLING_15_SECOND_DEFAULT_APPLIED, false)) {
+            if (settings.decodeInt(AppConstants.KEY_KLING_VIDEO_DURATION_SECONDS, 5) == 5) {
+                settings.encode(
+                    AppConstants.KEY_KLING_VIDEO_DURATION_SECONDS,
+                    AppConstants.DEFAULT_KLING_VIDEO_DURATION_SECONDS
+                )
+            }
+            settings.encode(AppConstants.KEY_KLING_15_SECOND_DEFAULT_APPLIED, true)
+        }
         settings.putDefault(AppConstants.KEY_KLING_SYNTHESIS_URL, AppConstants.DEFAULT_KLING_SYNTHESIS_URL)
         settings.putDefault(AppConstants.KEY_KLING_TASK_QUERY_URL_BASE, AppConstants.DEFAULT_KLING_TASK_QUERY_URL_BASE)
         if (settings.decodeString(AppConstants.KEY_KLING_MODEL).orEmpty() != AppConstants.DEFAULT_KLING_MODEL) {

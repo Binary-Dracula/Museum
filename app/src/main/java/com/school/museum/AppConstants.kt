@@ -17,6 +17,7 @@ object AppConstants {
     const val KEY_KLING_API_KEY = "kling_api_key"
     const val KEY_KLING_MODEL = "kling_model"
     const val KEY_KLING_VIDEO_DURATION_SECONDS = "kling_video_duration_seconds"
+    const val KEY_KLING_15_SECOND_DEFAULT_APPLIED = "kling_15_second_default_applied"
     const val KEY_KLING_SYNTHESIS_URL = "kling_synthesis_url"
     const val KEY_KLING_TASK_QUERY_URL_BASE = "kling_task_query_url_base"
     const val KEY_LAST_LOGIN_EMAIL = "last_login_email"
@@ -28,7 +29,7 @@ object AppConstants {
     const val DEFAULT_QWEN_REGION = "cn-beijing"
     const val DEFAULT_QWEN_MODEL = "qwen3-vl-plus"
     const val DEFAULT_KLING_MODEL = "kling-v3"
-    const val DEFAULT_KLING_VIDEO_DURATION_SECONDS = 5
+    const val DEFAULT_KLING_VIDEO_DURATION_SECONDS = 15
     const val MIN_KLING_VIDEO_DURATION_SECONDS = 5
     const val MAX_KLING_V3_VIDEO_DURATION_SECONDS = 15
     const val DEFAULT_KLING_SYNTHESIS_URL = "https://api-beijing.klingai.com/v1/videos/image2video"
