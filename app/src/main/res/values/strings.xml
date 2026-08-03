@@ -164,6 +164,26 @@
     <string name="tts_cloud_fallback">System speech is unavailable. Using Qwen cloud voice.</string>
     <string name="tts_cloud_failed">Cloud Text-to-Speech failed: %1$s</string>
 
+    <!-- Artwork Conversation -->
+    <string name="chat_title">Artwork Conversation</string>
+    <string name="chat_preparing">Preparing your museum conversation…</string>
+    <string name="chat_input_hint">Ask anything about this artwork…</string>
+    <string name="chat_send">Send</string>
+    <string name="chat_you">You</string>
+    <string name="chat_ai_guide">AI Guide</string>
+    <string name="chat_ai_identification">AI Identification</string>
+    <string name="chat_ai_sources">Verified Knowledge</string>
+    <string name="chat_ai_recommendation">Recommended Next</string>
+    <string name="chat_ai_video">AI Story Video</string>
+    <string name="chat_uploaded_artwork">Uploaded artwork</string>
+    <string name="chat_listen">Listen</string>
+    <string name="chat_stop">Stop</string>
+    <string name="chat_problem">Conversation notice</string>
+    <string name="chat_suggestion_story">Tell me its story</string>
+    <string name="chat_suggestion_details">What should I notice?</string>
+    <string name="chat_suggestion_importance">Why is it important?</string>
+    <string name="chat_wait_for_initial_guide">The initial identification is still running. Please wait before leaving.</string>
+
     <!-- Strings for Introduction Screen -->
     <string name="intro_teen_tab_animation">Animation</string>
     <string name="intro_teen_tab_story">Story</string>

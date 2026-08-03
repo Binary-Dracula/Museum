@@ -10,9 +10,16 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
+data class ConversationHistoryItem(
+    val record: RecognitionHistoryEntity,
+    val messageCount: Int,
+    val preview: String,
+    val lastActivityAt: Long
+)
+
 class DraftsAdapter(
-    private val items: List<RecognitionHistoryEntity>,
-    private val onItemClick: (RecognitionHistoryEntity) -> Unit = {}
+    private val items: List<ConversationHistoryItem>,
+    private val onItemClick: (ConversationHistoryItem) -> Unit = {}
 ) : RecyclerView.Adapter<DraftsAdapter.Holder>() {
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder {
@@ -33,16 +40,22 @@ class DraftsAdapter(
         private val subtitle: TextView = itemView.findViewById(R.id.historySubtitle)
         private val meta: TextView = itemView.findViewById(R.id.historyMeta)
 
-        fun bind(item: RecognitionHistoryEntity) {
-            title.text = item.artworkName
-            subtitle.text = item.guideText
-            val date = SimpleDateFormat("MM-dd HH:mm", Locale.getDefault()).format(Date(item.createdAt))
-            val status = when (item.pipelineStatus) {
+        fun bind(item: ConversationHistoryItem) {
+            val record = item.record
+            title.text = record.artworkName
+            subtitle.text = item.preview
+            val date = SimpleDateFormat("MM-dd HH:mm", Locale.getDefault()).format(Date(item.lastActivityAt))
+            val status = when (record.pipelineStatus) {
                 "COMPLETED" -> "Video ready"
                 "VIDEO_FAILED" -> "Video retry needed"
                 else -> "Guide ready"
             }
-            meta.text = "$date · ${item.expertRole} · ${item.guideStyle} · $status"
+            val messageLabel = when (item.messageCount) {
+                0 -> "Legacy guide"
+                1 -> "1 message"
+                else -> "${item.messageCount} messages"
+            }
+            meta.text = "$date · $messageLabel · $status"
         }
     }
 }

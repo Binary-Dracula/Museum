@@ -10,9 +10,15 @@ import androidx.lifecycle.viewModelScope
 import com.school.museum.data.kling.KlingRuntimeConfig
 import com.school.museum.data.kling.KlingPromptBuilder
 import com.school.museum.data.kling.KlingService
+import com.school.museum.data.local.ArtworkEntity
+import com.school.museum.data.local.ChatMessageEntity
+import com.school.museum.data.local.ChatMessageRole
+import com.school.museum.data.local.ChatMessageType
 import com.school.museum.data.local.RecognitionHistoryEntity
 import com.school.museum.data.local.RoomRagRepository
+import com.school.museum.data.qwen.ArtworkConversationContext
 import com.school.museum.data.qwen.QwenArtworkRecognition
+import com.school.museum.data.qwen.QwenConversationTurn
 import com.school.museum.data.qwen.QwenRuntimeConfig
 import com.school.museum.data.qwen.QwenService
 import com.tencent.mmkv.MMKV
@@ -24,6 +30,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
+import java.io.File
 import java.io.IOException
 
 class GuidePipelineViewModel(application: Application) : AndroidViewModel(application) {
@@ -33,6 +40,7 @@ class GuidePipelineViewModel(application: Application) : AndroidViewModel(applic
     private val _uiState = MutableStateFlow(GuidePipelineUiState())
     val uiState: StateFlow<GuidePipelineUiState> = _uiState.asStateFlow()
     private var pipelineJob: Job? = null
+    private var chatJob: Job? = null
     private var currentImageUri: String? = null
     private var currentHistoryId: Long? = null
 
@@ -64,6 +72,119 @@ class GuidePipelineViewModel(application: Application) : AndroidViewModel(applic
         }
     }
 
+    fun sendMessage(question: String) {
+        val record = _uiState.value.record ?: return
+        val cleanQuestion = question.trim()
+        if (cleanQuestion.isBlank() || chatJob?.isActive == true) return
+        chatJob = viewModelScope.launch {
+            val userMessage = ChatMessageEntity(
+                historyId = record.id,
+                role = ChatMessageRole.USER,
+                type = ChatMessageType.TEXT,
+                content = cleanQuestion,
+                createdAt = System.currentTimeMillis()
+            )
+            try {
+                withContext(Dispatchers.IO) {
+                    app.database.chatMessageDao().insert(userMessage)
+                }
+                reloadMessages(record.id)
+                _uiState.value = _uiState.value.copy(
+                    isSendingMessage = true,
+                    chatStatus = "Thinking about your question...",
+                    chatError = null
+                )
+                val settings = MMKV.defaultMMKV()
+                val config = QwenRuntimeConfig.fromValues(
+                    apiKey = settings.decodeString(
+                        AppConstants.KEY_QWEN_API_KEY,
+                        AppConstants.DEFAULT_QWEN_API_KEY
+                    ),
+                    workspaceId = settings.decodeString(AppConstants.KEY_QWEN_WORKSPACE_ID),
+                    region = settings.decodeString(
+                        AppConstants.KEY_QWEN_REGION,
+                        AppConstants.DEFAULT_QWEN_REGION
+                    ),
+                    model = settings.decodeString(
+                        AppConstants.KEY_QWEN_MODEL,
+                        AppConstants.DEFAULT_QWEN_MODEL
+                    )
+                )
+                val conversationData = withContext(Dispatchers.IO) {
+                    val messages = app.database.chatMessageDao().getByHistoryId(record.id)
+                    val museumName = app.database.museumDao().getMuseumById(record.museumId)?.name
+                        ?: "Current museum"
+                    museumName to messages
+                }
+                val turns = conversationData.second
+                    .filter { it.type == ChatMessageType.TEXT || it.type == ChatMessageType.GUIDE }
+                    .map { message ->
+                        QwenConversationTurn(
+                            role = if (message.role == ChatMessageRole.USER) "user" else "assistant",
+                            content = message.content
+                        )
+                    }
+                val answer = withContext(Dispatchers.IO) {
+                    qwenService.continueArtworkConversation(
+                        config = config,
+                        context = ArtworkConversationContext(
+                            museumName = conversationData.first,
+                            artworkName = record.artworkName,
+                            artist = record.artist,
+                            era = record.era,
+                            artworkStyle = record.artworkStyle,
+                            recognitionSummary = record.recognitionSummary,
+                            verifiedKnowledge = record.sourceSummary,
+                            initialGuide = record.guideText,
+                            guideStyle = record.guideStyle,
+                            expertRole = record.expertRole,
+                            topic = record.topic
+                        ),
+                        turns = turns
+                    )
+                }
+                withContext(Dispatchers.IO) {
+                    app.database.chatMessageDao().insert(
+                        ChatMessageEntity(
+                            historyId = record.id,
+                            role = ChatMessageRole.ASSISTANT,
+                            type = ChatMessageType.TEXT,
+                            content = answer,
+                            createdAt = System.currentTimeMillis()
+                        )
+                    )
+                }
+                reloadMessages(record.id)
+                _uiState.value = _uiState.value.copy(
+                    isSendingMessage = false,
+                    chatStatus = null,
+                    chatError = null
+                )
+            } catch (error: Exception) {
+                val message = error.message ?: "The follow-up answer could not be generated."
+                withContext(Dispatchers.IO) {
+                    app.database.chatMessageDao().insert(
+                        ChatMessageEntity(
+                            historyId = record.id,
+                            role = ChatMessageRole.ASSISTANT,
+                            type = ChatMessageType.ERROR,
+                            content = "I couldn't answer that question. $message",
+                            createdAt = System.currentTimeMillis()
+                        )
+                    )
+                }
+                reloadMessages(record.id)
+                _uiState.value = _uiState.value.copy(
+                    isSendingMessage = false,
+                    chatStatus = null,
+                    chatError = message
+                )
+            } finally {
+                chatJob = null
+            }
+        }
+    }
+
     private fun loadHistory(historyId: Long) {
         pipelineJob = viewModelScope.launch {
             val record = withContext(Dispatchers.IO) {
@@ -74,8 +195,12 @@ class GuidePipelineViewModel(application: Application) : AndroidViewModel(applic
             _uiState.value = if (record == null) {
                 GuidePipelineUiState(error = "History record was not found.")
             } else {
+                ensureConversationMessages(record)
                 GuidePipelineUiState(
                     record = record,
+                    messages = withContext(Dispatchers.IO) {
+                        app.database.chatMessageDao().getByHistoryId(record.id)
+                    },
                     status = statusFor(record),
                     error = record.errorMessage,
                     canRetryVideo = record.videoLocalPath.isNullOrBlank()
@@ -86,6 +211,21 @@ class GuidePipelineViewModel(application: Application) : AndroidViewModel(applic
     }
 
     private fun runPipeline(imageUri: String) {
+        _uiState.value = GuidePipelineUiState(
+            isLoading = true,
+            status = "Preparing your artwork conversation...",
+            messages = listOf(
+                ChatMessageEntity(
+                    id = TRANSIENT_IMAGE_MESSAGE_ID,
+                    historyId = 0,
+                    role = ChatMessageRole.USER,
+                    type = ChatMessageType.IMAGE,
+                    content = "Please identify this artwork and guide me through its story.",
+                    mediaUri = imageUri,
+                    createdAt = System.currentTimeMillis()
+                )
+            )
+        )
         pipelineJob = viewModelScope.launch {
             var savedRecord: RecognitionHistoryEntity? = null
             try {
@@ -201,6 +341,8 @@ class GuidePipelineViewModel(application: Application) : AndroidViewModel(applic
                 }
                 savedRecord = record.copy(id = id)
                 currentHistoryId = id
+                ensureConversationMessages(requireNotNull(savedRecord))
+                reloadMessages(id)
                 _uiState.value = _uiState.value.copy(record = savedRecord)
                 generateVideo(requireNotNull(savedRecord), imageBase64)
             } catch (error: Exception) {
@@ -296,10 +438,15 @@ class GuidePipelineViewModel(application: Application) : AndroidViewModel(applic
                 videoLocalPath = file.absolutePath,
                 errorMessage = null
             )
-            _uiState.value = GuidePipelineUiState(
+            insertVideoMessage(completed)
+            ensureRecommendationMessage(completed)
+            reloadMessages(completed.id)
+            _uiState.value = _uiState.value.copy(
                 isLoading = false,
                 status = "Guide and ${config.durationSeconds}-second video are ready.",
-                record = completed
+                record = completed,
+                error = null,
+                canRetryVideo = false
             )
         } catch (error: Exception) {
             val message = error.message ?: "Video generation failed."
@@ -308,7 +455,10 @@ class GuidePipelineViewModel(application: Application) : AndroidViewModel(applic
                     record.id, "VIDEO_FAILED", record.videoPrompt, null, null, null, message
                 )
             }
-            _uiState.value = GuidePipelineUiState(
+            insertErrorMessage(record.id, "Video generation failed. You can retry it from this conversation. $message")
+            ensureRecommendationMessage(record)
+            reloadMessages(record.id)
+            _uiState.value = _uiState.value.copy(
                 isLoading = false,
                 status = "Guide is ready, but video generation failed.",
                 record = record.copy(pipelineStatus = "VIDEO_FAILED", errorMessage = message),
@@ -316,6 +466,163 @@ class GuidePipelineViewModel(application: Application) : AndroidViewModel(applic
                 canRetryVideo = true
             )
         }
+    }
+
+    private suspend fun ensureConversationMessages(record: RecognitionHistoryEntity) {
+        val chatDao = app.database.chatMessageDao()
+        val hasMessages = withContext(Dispatchers.IO) {
+            chatDao.countByHistoryId(record.id) > 0
+        }
+        if (!hasMessages) {
+            val baseTime = record.createdAt
+            val recognitionDetails = buildString {
+                appendLine(record.artworkName)
+                listOf(record.artist, record.era, record.artworkStyle)
+                    .filter { it.isNotBlank() }
+                    .joinToString(" · ")
+                    .takeIf { it.isNotBlank() }
+                    ?.let(::appendLine)
+                append(record.recognitionSummary)
+            }.trim()
+            withContext(Dispatchers.IO) {
+                chatDao.insertAll(
+                    listOf(
+                        ChatMessageEntity(
+                            historyId = record.id,
+                            role = ChatMessageRole.USER,
+                            type = ChatMessageType.IMAGE,
+                            content = "Please identify this artwork and guide me through its story.",
+                            mediaUri = record.imageUri,
+                            createdAt = baseTime
+                        ),
+                        ChatMessageEntity(
+                            historyId = record.id,
+                            role = ChatMessageRole.ASSISTANT,
+                            type = ChatMessageType.RECOGNITION,
+                            content = recognitionDetails,
+                            createdAt = baseTime + 1
+                        ),
+                        ChatMessageEntity(
+                            historyId = record.id,
+                            role = ChatMessageRole.ASSISTANT,
+                            type = ChatMessageType.GUIDE,
+                            content = record.guideText,
+                            createdAt = baseTime + 2
+                        ),
+                        ChatMessageEntity(
+                            historyId = record.id,
+                            role = ChatMessageRole.ASSISTANT,
+                            type = ChatMessageType.SOURCE,
+                            content = record.sourceSummary,
+                            createdAt = baseTime + 3
+                        )
+                    )
+                )
+            }
+        }
+        val videoMessageExists = withContext(Dispatchers.IO) {
+            chatDao.countByType(record.id, ChatMessageType.VIDEO) > 0
+        }
+        if (!videoMessageExists &&
+            !record.videoLocalPath.isNullOrBlank() &&
+            File(record.videoLocalPath).exists()
+        ) {
+            insertVideoMessage(record)
+        }
+        ensureRecommendationMessage(record)
+    }
+
+    private suspend fun insertVideoMessage(record: RecognitionHistoryEntity) {
+        val path = record.videoLocalPath ?: return
+        withContext(Dispatchers.IO) {
+            val dao = app.database.chatMessageDao()
+            dao.deleteByType(record.id, ChatMessageType.VIDEO)
+            dao.insert(
+                ChatMessageEntity(
+                    historyId = record.id,
+                    role = ChatMessageRole.ASSISTANT,
+                    type = ChatMessageType.VIDEO,
+                    content = "Your AI-generated artwork story video is ready. Tap to watch it in the full-screen player.",
+                    mediaUri = path,
+                    createdAt = System.currentTimeMillis()
+                )
+            )
+        }
+    }
+
+    private suspend fun ensureRecommendationMessage(record: RecognitionHistoryEntity) {
+        val chatDao = app.database.chatMessageDao()
+        val alreadyExists = withContext(Dispatchers.IO) {
+            chatDao.countByType(record.id, ChatMessageType.RECOMMENDATION) > 0
+        }
+        if (alreadyExists) return
+        app.database.ensureSeeded(app)
+        val artworks = withContext(Dispatchers.IO) {
+            app.database.museumDao().getArtworksByMuseum(record.museumId)
+        }
+        if (artworks.isEmpty()) return
+        val recommendedArtwork = artworks
+            .filterNot { it.name.equals(record.artworkName, ignoreCase = true) }
+            .randomOrNull()
+            ?: artworks.random()
+        val recommendedArtist = artworks
+            .map { it.artist.trim() }
+            .filter { it.isNotBlank() }
+            .distinct()
+            .filterNot { it.equals(record.artist, ignoreCase = true) }
+            .randomOrNull()
+            ?: recommendedArtwork.artist
+        val artistArtwork = artworks
+            .firstOrNull { artwork ->
+                artwork.artist.equals(recommendedArtist, ignoreCase = true) &&
+                    !artwork.name.equals(recommendedArtwork.name, ignoreCase = true)
+            }
+            ?: recommendedArtwork
+        val content = buildString {
+            appendLine("Recommended artwork: ${recommendedArtwork.name}")
+            appendLine(recommendationDescription(recommendedArtwork))
+            appendLine()
+            appendLine("Recommended artist: $recommendedArtist")
+            append("Try ${artistArtwork.name} next in this museum.")
+        }
+        withContext(Dispatchers.IO) {
+            chatDao.insert(
+                ChatMessageEntity(
+                    historyId = record.id,
+                    role = ChatMessageRole.ASSISTANT,
+                    type = ChatMessageType.RECOMMENDATION,
+                    content = content,
+                    createdAt = System.currentTimeMillis()
+                )
+            )
+        }
+    }
+
+    private suspend fun insertErrorMessage(historyId: Long, message: String) {
+        withContext(Dispatchers.IO) {
+            app.database.chatMessageDao().insert(
+                ChatMessageEntity(
+                    historyId = historyId,
+                    role = ChatMessageRole.ASSISTANT,
+                    type = ChatMessageType.ERROR,
+                    content = message,
+                    createdAt = System.currentTimeMillis()
+                )
+            )
+        }
+    }
+
+    private fun recommendationDescription(artwork: ArtworkEntity): String =
+        listOf(artwork.artist, artwork.era, artwork.style)
+            .filter { it.isNotBlank() }
+            .joinToString(" · ")
+            .ifBlank { artwork.description }
+
+    private suspend fun reloadMessages(historyId: Long) {
+        val messages = withContext(Dispatchers.IO) {
+            app.database.chatMessageDao().getByHistoryId(historyId)
+        }
+        _uiState.value = _uiState.value.copy(messages = messages)
     }
 
     private fun setLoading(status: String, record: RecognitionHistoryEntity? = _uiState.value.record) {
@@ -361,6 +668,7 @@ class GuidePipelineViewModel(application: Application) : AndroidViewModel(applic
 
     companion object {
         private const val MAX_IMAGE_SIDE = 1600
+        private const val TRANSIENT_IMAGE_MESSAGE_ID = -1L
     }
 }
 
@@ -368,6 +676,10 @@ data class GuidePipelineUiState(
     val isLoading: Boolean = false,
     val status: String = "Ready to process image.",
     val record: RecognitionHistoryEntity? = null,
+    val messages: List<ChatMessageEntity> = emptyList(),
     val error: String? = null,
-    val canRetryVideo: Boolean = false
+    val canRetryVideo: Boolean = false,
+    val isSendingMessage: Boolean = false,
+    val chatStatus: String? = null,
+    val chatError: String? = null
 )

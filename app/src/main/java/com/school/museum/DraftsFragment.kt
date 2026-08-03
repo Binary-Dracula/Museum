@@ -8,7 +8,6 @@ import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
-import com.school.museum.data.local.RecognitionHistoryEntity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -37,7 +36,16 @@ class DraftsFragment : Fragment() {
     private fun loadHistory(recyclerView: RecyclerView) {
         viewLifecycleOwner.lifecycleScope.launch {
             val items = withContext(Dispatchers.IO) {
-                (requireActivity().application as App).database.recognitionHistoryDao().getAll()
+                val database = (requireActivity().application as App).database
+                database.recognitionHistoryDao().getAll().map { record ->
+                    val messages = database.chatMessageDao().getByHistoryId(record.id)
+                    ConversationHistoryItem(
+                        record = record,
+                        messageCount = messages.size,
+                        preview = messages.lastOrNull()?.content ?: record.guideText,
+                        lastActivityAt = messages.lastOrNull()?.createdAt ?: record.createdAt
+                    )
+                }.sortedByDescending { it.lastActivityAt }
             }
             recyclerView.adapter = DraftsAdapter(items)
         }

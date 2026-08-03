@@ -41,3 +41,22 @@ data class QwenArtworkRecognition(
     val summary: String,
     val tags: List<String>
 )
+
+data class QwenConversationTurn(
+    val role: String,
+    val content: String
+)
+
+data class ArtworkConversationContext(
+    val museumName: String,
+    val artworkName: String,
+    val artist: String,
+    val era: String,
+    val artworkStyle: String,
+    val recognitionSummary: String,
+    val verifiedKnowledge: String,
+    val initialGuide: String,
+    val guideStyle: String,
+    val expertRole: String,
+    val topic: String
+)

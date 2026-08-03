@@ -88,3 +88,41 @@ data class RecognitionHistoryEntity(
     @ColumnInfo(name = "video_local_path") val videoLocalPath: String? = null,
     @ColumnInfo(name = "error_message") val errorMessage: String? = null
 )
+
+@Entity(
+    tableName = "chat_messages",
+    foreignKeys = [
+        ForeignKey(
+            entity = RecognitionHistoryEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["history_id"],
+            onDelete = ForeignKey.CASCADE
+        )
+    ],
+    indices = [Index("history_id")]
+)
+data class ChatMessageEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    @ColumnInfo(name = "history_id") val historyId: Long,
+    val role: String,
+    val type: String,
+    val content: String,
+    @ColumnInfo(name = "media_uri") val mediaUri: String? = null,
+    @ColumnInfo(name = "created_at") val createdAt: Long
+)
+
+object ChatMessageRole {
+    const val USER = "USER"
+    const val ASSISTANT = "ASSISTANT"
+}
+
+object ChatMessageType {
+    const val IMAGE = "IMAGE"
+    const val RECOGNITION = "RECOGNITION"
+    const val GUIDE = "GUIDE"
+    const val SOURCE = "SOURCE"
+    const val VIDEO = "VIDEO"
+    const val RECOMMENDATION = "RECOMMENDATION"
+    const val TEXT = "TEXT"
+    const val ERROR = "ERROR"
+}

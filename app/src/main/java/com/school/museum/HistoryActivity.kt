@@ -46,13 +46,26 @@ class HistoryActivity : AppCompatActivity() {
     private fun loadHistory() {
         lifecycleScope.launch {
             val items = withContext(Dispatchers.IO) {
-                (application as App).database.recognitionHistoryDao().getAll()
+                val database = (application as App).database
+                database.recognitionHistoryDao().getAll().map { record ->
+                    val messages = database.chatMessageDao().getByHistoryId(record.id)
+                    ConversationHistoryItem(
+                        record = record,
+                        messageCount = messages.size,
+                        preview = messages.lastOrNull { message ->
+                            message.type == com.school.museum.data.local.ChatMessageType.TEXT ||
+                                message.type == com.school.museum.data.local.ChatMessageType.GUIDE ||
+                                message.type == com.school.museum.data.local.ChatMessageType.RECOGNITION
+                        }?.content ?: record.guideText,
+                        lastActivityAt = messages.lastOrNull()?.createdAt ?: record.createdAt
+                    )
+                }.sortedByDescending { it.lastActivityAt }
             }
             emptyTextView.visibility = if (items.isEmpty()) View.VISIBLE else View.GONE
             historyRecyclerView.visibility = if (items.isEmpty()) View.GONE else View.VISIBLE
             historyRecyclerView.adapter = DraftsAdapter(items) { item ->
                 startActivity(Intent(this@HistoryActivity, IntroductionActivity::class.java).apply {
-                    putExtra(IntroductionActivity.EXTRA_HISTORY_ID, item.id)
+                    putExtra(IntroductionActivity.EXTRA_HISTORY_ID, item.record.id)
                 })
             }
         }

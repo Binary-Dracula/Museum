@@ -84,3 +84,24 @@ interface RecognitionHistoryDao {
         errorMessage: String?
     )
 }
+
+@Dao
+interface ChatMessageDao {
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insert(message: ChatMessageEntity): Long
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAll(messages: List<ChatMessageEntity>)
+
+    @Query("SELECT * FROM chat_messages WHERE history_id = :historyId ORDER BY created_at ASC, id ASC")
+    suspend fun getByHistoryId(historyId: Long): List<ChatMessageEntity>
+
+    @Query("SELECT COUNT(*) FROM chat_messages WHERE history_id = :historyId")
+    suspend fun countByHistoryId(historyId: Long): Int
+
+    @Query("SELECT COUNT(*) FROM chat_messages WHERE history_id = :historyId AND type = :type")
+    suspend fun countByType(historyId: Long, type: String): Int
+
+    @Query("DELETE FROM chat_messages WHERE history_id = :historyId AND type = :type")
+    suspend fun deleteByType(historyId: Long, type: String)
+}

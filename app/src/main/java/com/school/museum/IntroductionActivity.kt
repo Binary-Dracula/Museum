@@ -1,12 +1,15 @@
 package com.school.museum
 
 import android.content.Intent
-import android.net.Uri
 import android.os.Bundle
+import android.text.Editable
+import android.text.TextWatcher
 import android.view.View
+import android.view.inputmethod.EditorInfo
 import android.widget.Button
+import android.widget.EditText
+import android.widget.HorizontalScrollView
 import android.widget.ImageButton
-import android.widget.ImageView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
@@ -15,9 +18,11 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
-import com.bumptech.glide.Glide
-import com.school.museum.data.local.ArtworkEntity
-import com.school.museum.data.local.RecognitionHistoryEntity
+import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
+import com.school.museum.data.local.ChatMessageEntity
+import com.school.museum.data.local.ChatMessageRole
+import com.school.museum.data.local.ChatMessageType
 import com.school.museum.data.qwen.QwenRuntimeConfig
 import com.school.museum.data.qwen.QwenTtsService
 import com.school.museum.util.AppTextToSpeech
@@ -27,85 +32,108 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.File
 
 class IntroductionActivity : AppCompatActivity() {
     private val viewModel: GuidePipelineViewModel by viewModels()
-    private lateinit var loadingOverlay: View
-    private lateinit var loadingStatus: TextView
+    private lateinit var chatTitle: TextView
     private lateinit var pageStatus: TextView
-    private lateinit var imageView: ImageView
-    private lateinit var resultContent: View
-    private lateinit var artworkTitle: TextView
-    private lateinit var artworkMeta: TextView
-    private lateinit var recognitionSummary: TextView
-    private lateinit var guideText: TextView
-    private lateinit var sourceText: TextView
-    private lateinit var errorText: TextView
-    private lateinit var retryVideoButton: Button
-    private lateinit var watchVideoButton: Button
-    private lateinit var ttsButton: Button
-    private lateinit var recommendationsTitle: TextView
-    private lateinit var recommendationsText: TextView
+    private lateinit var recyclerView: RecyclerView
+    private lateinit var suggestionsScroll: HorizontalScrollView
+    private lateinit var input: EditText
+    private lateinit var sendButton: Button
+    private lateinit var adapter: ChatMessageAdapter
     private lateinit var textToSpeech: AppTextToSpeech
     private lateinit var cloudAudioPlayer: CloudAudioPlayer
     private val qwenTtsService = QwenTtsService()
     private var cloudTtsJob: Job? = null
-    private var cachedCloudGuide = ""
+    private var currentSpeechText = ""
+    private var currentSpeechMessageId: Long? = null
+    private var cachedCloudText = ""
     private var cachedCloudAudioUrls: List<String> = emptyList()
     private var isSpeaking = false
-    private var currentGuide = ""
-    private var currentVideoPath: String? = null
-    private var currentRecommendationRecordId: Long? = null
+    private var canChat = false
+    private var lastTimelineSize = -1
+    private var lastTimelineTailId: Long? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_introduction)
         bindViews()
+        configureTimeline()
         configureTextToSpeech()
         configureActions()
 
-        val imageUri = intent.getStringExtra(EXTRA_IMAGE_URI)
-        if (!imageUri.isNullOrBlank()) Glide.with(this).load(Uri.parse(imageUri)).into(imageView)
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 viewModel.uiState.collect(::render)
             }
         }
-        viewModel.start(imageUri, intent.getLongExtra(EXTRA_HISTORY_ID, -1L).takeIf { it > 0 })
+        viewModel.start(
+            imageUri = intent.getStringExtra(EXTRA_IMAGE_URI),
+            historyId = intent.getLongExtra(EXTRA_HISTORY_ID, -1L).takeIf { it > 0 }
+        )
     }
 
     private fun bindViews() {
-        loadingOverlay = findViewById(R.id.pipeline_loading_overlay)
-        loadingStatus = findViewById(R.id.pipeline_loading_status)
+        chatTitle = findViewById(R.id.chat_title)
         pageStatus = findViewById(R.id.pipeline_status)
-        imageView = findViewById(R.id.scanned_image_view)
-        resultContent = findViewById(R.id.pipeline_result_content)
-        artworkTitle = findViewById(R.id.artwork_title)
-        artworkMeta = findViewById(R.id.artwork_meta)
-        recognitionSummary = findViewById(R.id.recognition_summary)
-        guideText = findViewById(R.id.guide_text)
-        sourceText = findViewById(R.id.source_text)
-        errorText = findViewById(R.id.pipeline_error)
-        retryVideoButton = findViewById(R.id.retry_video_button)
-        watchVideoButton = findViewById(R.id.watch_video_button)
-        ttsButton = findViewById(R.id.tts_button)
-        recommendationsTitle = findViewById(R.id.result_recommendations_title)
-        recommendationsText = findViewById(R.id.result_recommendations_text)
+        recyclerView = findViewById(R.id.chat_recycler_view)
+        suggestionsScroll = findViewById(R.id.chat_suggestions_scroll)
+        input = findViewById(R.id.chat_input)
+        sendButton = findViewById(R.id.chat_send_button)
+    }
+
+    private fun configureTimeline() {
+        adapter = ChatMessageAdapter(
+            onListen = ::toggleSpeech,
+            onWatchVideo = ::openVideo,
+            onRetryVideo = viewModel::retryVideo
+        )
+        recyclerView.layoutManager = LinearLayoutManager(this).apply {
+            stackFromEnd = true
+        }
+        recyclerView.adapter = adapter
+        recyclerView.itemAnimator = null
     }
 
     private fun configureActions() {
-        findViewById<ImageButton>(R.id.result_back_button).setOnClickListener { onBackPressedDispatcher.onBackPressed() }
-        retryVideoButton.setOnClickListener { viewModel.retryVideo() }
-        watchVideoButton.setOnClickListener {
-            val path = currentVideoPath ?: return@setOnClickListener
-            startActivity(Intent(this, VideoPlayerActivity::class.java).putExtra(VideoPlayerActivity.EXTRA_VIDEO_PATH, path))
+        findViewById<ImageButton>(R.id.result_back_button).setOnClickListener {
+            onBackPressedDispatcher.onBackPressed()
         }
-        ttsButton.setOnClickListener { if (isSpeaking) stopSpeaking() else startSpeaking() }
+        sendButton.setOnClickListener { submitInput() }
+        input.setOnEditorActionListener { _, actionId, _ ->
+            if (actionId == EditorInfo.IME_ACTION_SEND) {
+                submitInput()
+                true
+            } else {
+                false
+            }
+        }
+        input.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                sendButton.isEnabled = canChat && !s.isNullOrBlank()
+            }
+            override fun afterTextChanged(s: Editable?) = Unit
+        })
+        findViewById<Button>(R.id.chat_suggestion_story).setOnClickListener {
+            submitSuggestion("Tell me the historical story behind this artwork as a short narrative.")
+        }
+        findViewById<Button>(R.id.chat_suggestion_details).setOnClickListener {
+            submitSuggestion("What visual details should I look at closely, and what do they mean?")
+        }
+        findViewById<Button>(R.id.chat_suggestion_importance).setOnClickListener {
+            submitSuggestion("Why is this artwork important in art and cultural history?")
+        }
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
-                if (viewModel.uiState.value.isLoading) {
-                    Toast.makeText(this@IntroductionActivity, R.string.pipeline_wait_message, Toast.LENGTH_SHORT).show()
+                val state = viewModel.uiState.value
+                if (state.isLoading || state.isSendingMessage) {
+                    Toast.makeText(
+                        this@IntroductionActivity,
+                        if (state.record == null) R.string.chat_wait_for_initial_guide else R.string.pipeline_wait_message,
+                        Toast.LENGTH_SHORT
+                    ).show()
                 } else {
                     isEnabled = false
                     onBackPressedDispatcher.onBackPressed()
@@ -114,14 +142,93 @@ class IntroductionActivity : AppCompatActivity() {
         })
     }
 
+    private fun submitInput() {
+        val question = input.text.toString().trim()
+        if (!canChat || question.isBlank()) return
+        input.text.clear()
+        viewModel.sendMessage(question)
+    }
+
+    private fun submitSuggestion(question: String) {
+        if (!canChat) return
+        viewModel.sendMessage(question)
+    }
+
+    private fun render(state: GuidePipelineUiState) {
+        chatTitle.text = state.record?.artworkName ?: getString(R.string.chat_title)
+        pageStatus.text = state.chatStatus ?: state.status
+        canChat = state.record != null && !state.isSendingMessage
+        input.isEnabled = canChat
+        sendButton.isEnabled = canChat && input.text.isNotBlank()
+        suggestionsScroll.visibility = if (canChat) View.VISIBLE else View.GONE
+
+        val timeline = buildList {
+            state.messages.forEach { add(ChatTimelineItem.Message(it)) }
+            if (!state.error.isNullOrBlank() && state.record == null) {
+                add(
+                    ChatTimelineItem.Message(
+                        ChatMessageEntity(
+                            id = TRANSIENT_ERROR_MESSAGE_ID,
+                            historyId = 0,
+                            role = ChatMessageRole.ASSISTANT,
+                            type = ChatMessageType.ERROR,
+                            content = state.error,
+                            createdAt = System.currentTimeMillis()
+                        )
+                    )
+                )
+            }
+            if (state.isLoading) {
+                add(ChatTimelineItem.Typing(PIPELINE_TYPING_ID, state.status))
+            }
+            if (state.isSendingMessage) {
+                add(
+                    ChatTimelineItem.Typing(
+                        CHAT_TYPING_ID,
+                        state.chatStatus ?: "AI guide is thinking..."
+                    )
+                )
+            }
+        }
+        val shouldScroll = timeline.size != lastTimelineSize || timeline.lastOrNull()?.stableId != lastTimelineTailId
+        lastTimelineSize = timeline.size
+        lastTimelineTailId = timeline.lastOrNull()?.stableId
+        adapter.submitList(timeline) {
+            if (shouldScroll && timeline.isNotEmpty()) {
+                recyclerView.scrollToPosition(timeline.lastIndex)
+            }
+        }
+    }
+
+    private fun openVideo(path: String) {
+        startActivity(
+            Intent(this, VideoPlayerActivity::class.java)
+                .putExtra(VideoPlayerActivity.EXTRA_VIDEO_PATH, path)
+        )
+    }
+
+    private fun toggleSpeech(message: ChatMessageEntity) {
+        if (isSpeaking && currentSpeechMessageId == message.id) {
+            stopSpeaking()
+            return
+        }
+        stopSpeaking()
+        currentSpeechMessageId = message.id
+        currentSpeechText = message.content
+        adapter.setSpeakingMessage(message.id)
+        if (cachedCloudText == currentSpeechText && cachedCloudAudioUrls.isNotEmpty()) {
+            cloudAudioPlayer.play(cachedCloudAudioUrls)
+        } else {
+            textToSpeech.speak(currentSpeechText)
+        }
+    }
+
     private fun configureTextToSpeech() {
         cloudAudioPlayer = CloudAudioPlayer(
-            onPlayingChanged = { speaking ->
-                runOnUiThread { updateSpeechButton(speaking) }
-            },
+            onPlayingChanged = { speaking -> runOnUiThread { updateSpeechState(speaking) } },
             onFailure = { message ->
                 runOnUiThread {
-                    updateSpeechButton(false)
+                    updateSpeechState(false)
                     Toast.makeText(
                         this,
                         getString(R.string.tts_cloud_failed, message),
@@ -132,132 +239,15 @@ class IntroductionActivity : AppCompatActivity() {
         )
         textToSpeech = AppTextToSpeech(
             context = this,
-            onSpeakingChanged = { speaking ->
-                runOnUiThread { updateSpeechButton(speaking) }
-            },
-            onFailure = { failure ->
-                runOnUiThread { handleTtsFailure(failure) }
-            }
+            onSpeakingChanged = { speaking -> runOnUiThread { updateSpeechState(speaking) } },
+            onFailure = { runOnUiThread { startCloudSpeech() } }
         )
-    }
-
-    private fun render(state: GuidePipelineUiState) {
-        loadingOverlay.visibility = if (state.isLoading) View.VISIBLE else View.GONE
-        loadingStatus.text = state.status
-        pageStatus.text = state.status
-        val record = state.record
-        resultContent.visibility = if (record == null) View.GONE else View.VISIBLE
-        if (record != null) renderRecord(record)
-        errorText.visibility = if (state.error.isNullOrBlank()) View.GONE else View.VISIBLE
-        errorText.text = state.error.orEmpty()
-        retryVideoButton.visibility = if (state.canRetryVideo) View.VISIBLE else View.GONE
-    }
-
-    private fun renderRecord(record: RecognitionHistoryEntity) {
-        Glide.with(this).load(Uri.parse(record.imageUri)).into(imageView)
-        artworkTitle.text = record.artworkName
-        artworkMeta.text = listOf(record.artist, record.era, record.artworkStyle)
-            .filter { it.isNotBlank() }
-            .joinToString(" · ")
-        recognitionSummary.text = record.recognitionSummary
-        guideText.text = record.guideText
-        sourceText.text = record.sourceSummary
-        if (currentGuide != record.guideText) {
-            cachedCloudGuide = ""
-            cachedCloudAudioUrls = emptyList()
-        }
-        currentGuide = record.guideText
-        ttsButton.isEnabled = currentGuide.isNotBlank()
-
-        val path = record.videoLocalPath
-        val videoReady = !path.isNullOrBlank() && File(path).exists()
-        currentVideoPath = if (videoReady) path else null
-        watchVideoButton.visibility = if (videoReady) View.VISIBLE else View.GONE
-        watchVideoButton.isEnabled = videoReady
-        if (currentRecommendationRecordId != record.id) {
-            currentRecommendationRecordId = record.id
-            recommendationsTitle.visibility = View.GONE
-            recommendationsText.visibility = View.GONE
-            loadRecommendations(record)
-        }
-    }
-
-    private fun loadRecommendations(record: RecognitionHistoryEntity) {
-        lifecycleScope.launch {
-            val recommendation = withContext(Dispatchers.IO) {
-                buildRecommendation(record)
-            } ?: return@launch
-            if (currentRecommendationRecordId != record.id) return@launch
-            recommendationsTitle.visibility = View.VISIBLE
-            recommendationsText.visibility = View.VISIBLE
-            recommendationsText.text = recommendation
-        }
-    }
-
-    private suspend fun buildRecommendation(record: RecognitionHistoryEntity): String? {
-        val app = application as App
-        app.database.ensureSeeded(app)
-        val artworks = app.database.museumDao().getArtworksByMuseum(record.museumId)
-        if (artworks.isEmpty()) return null
-
-        val recommendedArtwork = artworks
-            .filterNot { it.name.equals(record.artworkName, ignoreCase = true) }
-            .randomOrNull()
-            ?: artworks.random()
-        val recommendedArtist = artworks
-            .map { it.artist.trim() }
-            .filter { it.isNotBlank() }
-            .distinct()
-            .filterNot { it.equals(record.artist, ignoreCase = true) }
-            .randomOrNull()
-            ?: recommendedArtwork.artist
-        val artistArtwork = artworks
-            .filter { it.artist.equals(recommendedArtist, ignoreCase = true) }
-            .filterNot { it.name.equals(recommendedArtwork.name, ignoreCase = true) }
-            .randomOrNull()
-            ?: artworks.firstOrNull { it.artist.equals(recommendedArtist, ignoreCase = true) }
-            ?: recommendedArtwork
-
-        return getString(
-            R.string.result_recommendations_body,
-            recommendedArtwork.name,
-            recommendationDescription(recommendedArtwork),
-            recommendedArtist,
-            artistArtwork.name
-        )
-    }
-
-    private fun recommendationDescription(artwork: ArtworkEntity): String =
-        listOf(artwork.artist, artwork.era, artwork.style)
-            .filter { it.isNotBlank() }
-            .joinToString(" · ")
-            .ifBlank { artwork.description }
-
-    private fun startSpeaking() {
-        if (currentGuide.isBlank()) return
-        if (cachedCloudGuide == currentGuide && cachedCloudAudioUrls.isNotEmpty()) {
-            cloudAudioPlayer.play(cachedCloudAudioUrls)
-        } else {
-            textToSpeech.speak(currentGuide)
-        }
-    }
-
-    private fun stopSpeaking() {
-        textToSpeech.stop()
-        cloudAudioPlayer.stop()
-    }
-
-    private fun handleTtsFailure(failure: AppTextToSpeech.Failure) {
-        if (cloudTtsJob?.isActive == true) return
-        Toast.makeText(this, R.string.tts_cloud_fallback, Toast.LENGTH_SHORT).show()
-        startCloudSpeech()
     }
 
     private fun startCloudSpeech() {
-        val text = currentGuide
+        val text = currentSpeechText
         if (text.isBlank() || cloudTtsJob?.isActive == true) return
-        ttsButton.isEnabled = false
-        ttsButton.setText(R.string.tts_cloud_preparing)
+        Toast.makeText(this, R.string.tts_cloud_fallback, Toast.LENGTH_SHORT).show()
         val settings = MMKV.defaultMMKV()
         val config = QwenRuntimeConfig.fromValues(
             apiKey = settings.decodeString(
@@ -277,13 +267,12 @@ class IntroductionActivity : AppCompatActivity() {
                     qwenTtsService.synthesizeEnglish(config, text)
                 }
             }.onSuccess { urls ->
-                if (currentGuide != text) return@onSuccess
-                cachedCloudGuide = text
+                if (currentSpeechText != text) return@onSuccess
+                cachedCloudText = text
                 cachedCloudAudioUrls = urls
-                ttsButton.isEnabled = true
                 cloudAudioPlayer.play(urls)
             }.onFailure { error ->
-                updateSpeechButton(false)
+                updateSpeechState(false)
                 Toast.makeText(
                     this@IntroductionActivity,
                     getString(
@@ -297,13 +286,22 @@ class IntroductionActivity : AppCompatActivity() {
         }
     }
 
-    private fun updateSpeechButton(speaking: Boolean) {
+    private fun updateSpeechState(speaking: Boolean) {
         isSpeaking = speaking
-        ttsButton.isEnabled = currentGuide.isNotBlank()
-        ttsButton.setText(
-            if (speaking) R.string.button_stop_reading
-            else R.string.button_hear_story
-        )
+        if (!speaking) {
+            adapter.setSpeakingMessage(null)
+            currentSpeechMessageId = null
+        } else {
+            adapter.setSpeakingMessage(currentSpeechMessageId)
+        }
+    }
+
+    private fun stopSpeaking() {
+        cloudTtsJob?.cancel()
+        cloudTtsJob = null
+        textToSpeech.stop()
+        cloudAudioPlayer.stop()
+        updateSpeechState(false)
     }
 
     override fun onDestroy() {
@@ -316,5 +314,8 @@ class IntroductionActivity : AppCompatActivity() {
     companion object {
         const val EXTRA_IMAGE_URI = "IMAGE_URI"
         const val EXTRA_HISTORY_ID = "HISTORY_ID"
+        private const val TRANSIENT_ERROR_MESSAGE_ID = -2L
+        private const val PIPELINE_TYPING_ID = -10L
+        private const val CHAT_TYPING_ID = -11L
     }
 }

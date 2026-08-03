@@ -1,278 +1,171 @@
 <?xml version="1.0" encoding="utf-8"?>
-<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="#FFF5D9"
+    android:orientation="vertical"
     tools:context=".IntroductionActivity">
 
-    <androidx.core.widget.NestedScrollView
+    <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:fillViewport="true">
+        android:layout_height="wrap_content"
+        android:background="#FFF9E9"
+        android:elevation="4dp"
+        android:gravity="center_vertical"
+        android:minHeight="76dp"
+        android:orientation="horizontal"
+        android:paddingStart="8dp"
+        android:paddingTop="10dp"
+        android:paddingEnd="16dp"
+        android:paddingBottom="10dp">
+
+        <ImageButton
+            android:id="@+id/result_back_button"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/dialog_button_cancel"
+            android:rotation="180"
+            android:src="@drawable/ic_arrow_right" />
 
         <LinearLayout
-            android:layout_width="match_parent"
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:paddingStart="20dp"
-            android:paddingTop="18dp"
-            android:paddingEnd="20dp"
-            android:paddingBottom="32dp">
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:gravity="center_vertical"
-                android:orientation="horizontal">
-
-                <ImageButton
-                    android:id="@+id/result_back_button"
-                    android:layout_width="48dp"
-                    android:layout_height="48dp"
-                    android:background="?attr/selectableItemBackgroundBorderless"
-                    android:contentDescription="@string/dialog_button_cancel"
-                    android:rotation="180"
-                    android:src="@drawable/ic_arrow_right" />
-
-                <LinearLayout
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="8dp"
-                    android:layout_weight="1"
-                    android:orientation="vertical">
-
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="@string/ai_result_title"
-                        android:textColor="@android:color/black"
-                        android:textSize="26sp"
-                        android:textStyle="bold" />
-
-                    <TextView
-                        android:id="@+id/pipeline_status"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="2dp"
-                        android:textColor="#625A49"
-                        android:textSize="13sp"
-                        tools:text="Room RAG is ready" />
-                </LinearLayout>
-            </LinearLayout>
-
-            <com.school.museum.ui.AspectRatioFrameLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="14dp"
-                android:background="@drawable/edittext_rounded_corners"
-                android:padding="1dp">
-
-                <ImageView
-                    android:id="@+id/scanned_image_view"
-                    android:layout_width="match_parent"
-                    android:layout_height="match_parent"
-                    android:background="@android:color/white"
-                    android:contentDescription="@string/scanning_title"
-                    android:scaleType="fitCenter"
-                    tools:src="@tools:sample/backgrounds/scenic" />
-            </com.school.museum.ui.AspectRatioFrameLayout>
+            android:layout_marginStart="6dp"
+            android:layout_weight="1"
+            android:orientation="vertical">
 
             <TextView
-                android:id="@+id/pipeline_error"
+                android:id="@+id/chat_title"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:background="#FFFFE2E0"
-                android:padding="14dp"
-                android:textColor="#8A1F17"
-                android:visibility="gone"
-                tools:text="API request failed" />
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:text="@string/chat_title"
+                android:textColor="@android:color/black"
+                android:textSize="22sp"
+                android:textStyle="bold" />
 
-            <LinearLayout
-                android:id="@+id/pipeline_result_content"
+            <TextView
+                android:id="@+id/pipeline_status"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:visibility="gone"
-                tools:visibility="visible">
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="14dp"
-                    android:background="@drawable/edittext_rounded_corners"
-                    android:orientation="vertical"
-                    android:padding="18dp">
-
-                    <TextView
-                        android:id="@+id/artwork_title"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:textColor="@android:color/black"
-                        android:textSize="25sp"
-                        android:textStyle="bold"
-                        tools:text="Mona Lisa" />
-
-                    <TextView
-                        android:id="@+id/artwork_meta"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="5dp"
-                        android:textColor="#655D4D"
-                        android:textSize="13sp"
-                        tools:text="Leonardo da Vinci · 16th century · High Renaissance" />
-
-                    <TextView
-                        android:id="@+id/recognition_summary"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="10dp"
-                        android:lineSpacingExtra="3dp"
-                        android:textColor="@android:color/black"
-                        tools:text="Recognition evidence" />
-                </LinearLayout>
-
-                <TextView
-                    style="@style/TextAppearance.AppCompat.Title"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="20dp"
-                    android:text="@string/result_guide_title"
-                    android:textColor="@android:color/black"
-                    android:textStyle="bold" />
-
-                <TextView
-                    android:id="@+id/guide_text"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
-                    android:background="@drawable/edittext_rounded_corners"
-                    android:lineSpacingExtra="5dp"
-                    android:padding="16dp"
-                    android:textColor="@android:color/black"
-                    android:textSize="15sp"
-                    tools:text="Generated guide" />
-
-                <Button
-                    android:id="@+id/tts_button"
-                    android:layout_width="match_parent"
-                    android:layout_height="50dp"
-                    android:layout_marginTop="10dp"
-                    android:background="@drawable/button_rounded_background"
-                    android:text="@string/button_hear_story"
-                    android:textAllCaps="false"
-                    android:textColor="@android:color/black" />
-
-                <TextView
-                    style="@style/TextAppearance.AppCompat.Title"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="20dp"
-                    android:text="@string/result_sources_title"
-                    android:textColor="@android:color/black"
-                    android:textStyle="bold" />
-
-                <TextView
-                    android:id="@+id/source_text"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
-                    android:background="@drawable/edittext_rounded_corners"
-                    android:lineSpacingExtra="4dp"
-                    android:padding="16dp"
-                    android:textColor="#343025"
-                    android:textSize="13sp"
-                    tools:text="Room source chunks" />
-
-                <Button
-                    android:id="@+id/watch_video_button"
-                    android:layout_width="match_parent"
-                    android:layout_height="50dp"
-                    android:layout_marginTop="18dp"
-                    android:background="@drawable/button_rounded_background"
-                    android:enabled="false"
-                    android:text="@string/result_watch_video"
-                    android:textAllCaps="false"
-                    android:textColor="@android:color/black"
-                    android:visibility="gone" />
-
-                <Button
-                    android:id="@+id/retry_video_button"
-                    android:layout_width="match_parent"
-                    android:layout_height="50dp"
-                    android:layout_marginTop="10dp"
-                    android:text="@string/result_retry_video"
-                    android:textAllCaps="false"
-                    android:visibility="gone" />
-
-                <TextView
-                    android:id="@+id/result_recommendations_title"
-                    style="@style/TextAppearance.AppCompat.Title"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="20dp"
-                    android:text="@string/result_recommendations_title"
-                    android:textColor="@android:color/black"
-                    android:textStyle="bold"
-                    android:visibility="gone"
-                    tools:visibility="visible" />
-
-                <TextView
-                    android:id="@+id/result_recommendations_text"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
-                    android:background="@drawable/edittext_rounded_corners"
-                    android:lineSpacingExtra="4dp"
-                    android:padding="16dp"
-                    android:textColor="@android:color/black"
-                    android:textSize="14sp"
-                    android:visibility="gone"
-                    tools:text="Recommended artwork and artist"
-                    tools:visibility="visible" />
-            </LinearLayout>
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:text="@string/chat_preparing"
+                android:textColor="#655D4D"
+                android:textSize="12sp" />
         </LinearLayout>
-    </androidx.core.widget.NestedScrollView>
+    </LinearLayout>
+
+    <androidx.recyclerview.widget.RecyclerView
+        android:id="@+id/chat_recycler_view"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:clipToPadding="false"
+        android:overScrollMode="never"
+        android:paddingStart="14dp"
+        android:paddingTop="16dp"
+        android:paddingEnd="14dp"
+        android:paddingBottom="16dp"
+        tools:listitem="@layout/item_chat_assistant" />
+
+    <HorizontalScrollView
+        android:id="@+id/chat_suggestions_scroll"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="#FFF9E9"
+        android:scrollbars="none"
+        android:visibility="gone"
+        tools:visibility="visible">
+
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:paddingStart="12dp"
+            android:paddingTop="8dp"
+            android:paddingEnd="12dp"
+            android:paddingBottom="6dp">
+
+            <Button
+                android:id="@+id/chat_suggestion_story"
+                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                android:layout_width="wrap_content"
+                android:layout_height="42dp"
+                android:minWidth="0dp"
+                android:text="@string/chat_suggestion_story"
+                android:textAllCaps="false"
+                android:textSize="12sp" />
+
+            <Button
+                android:id="@+id/chat_suggestion_details"
+                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                android:layout_width="wrap_content"
+                android:layout_height="42dp"
+                android:layout_marginStart="8dp"
+                android:minWidth="0dp"
+                android:text="@string/chat_suggestion_details"
+                android:textAllCaps="false"
+                android:textSize="12sp" />
+
+            <Button
+                android:id="@+id/chat_suggestion_importance"
+                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                android:layout_width="wrap_content"
+                android:layout_height="42dp"
+                android:layout_marginStart="8dp"
+                android:minWidth="0dp"
+                android:text="@string/chat_suggestion_importance"
+                android:textAllCaps="false"
+                android:textSize="12sp" />
+        </LinearLayout>
+    </HorizontalScrollView>
 
     <LinearLayout
-        android:id="@+id/pipeline_loading_overlay"
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:background="#E6FFF5D9"
-        android:clickable="true"
-        android:elevation="20dp"
-        android:focusable="true"
-        android:gravity="center"
-        android:orientation="vertical"
-        android:padding="32dp"
-        android:visibility="gone">
+        android:layout_height="wrap_content"
+        android:background="#FFF9E9"
+        android:gravity="bottom"
+        android:orientation="horizontal"
+        android:paddingStart="12dp"
+        android:paddingTop="6dp"
+        android:paddingEnd="12dp"
+        android:paddingBottom="12dp">
 
-        <ProgressBar
-            android:id="@+id/pipeline_progress"
-            android:layout_width="56dp"
-            android:layout_height="56dp" />
-
-        <TextView
-            android:id="@+id/pipeline_loading_status"
-            android:layout_width="match_parent"
+        <EditText
+            android:id="@+id/chat_input"
+            android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginTop="18dp"
-            android:gravity="center"
-            android:lineSpacingExtra="4dp"
-            android:text="@string/guide_generating_message"
+            android:layout_weight="1"
+            android:background="@drawable/chat_input_background"
+            android:enabled="false"
+            android:gravity="top|start"
+            android:hint="@string/chat_input_hint"
+            android:imeOptions="actionSend"
+            android:inputType="textCapSentences|textMultiLine"
+            android:maxLines="4"
+            android:minHeight="50dp"
+            android:paddingStart="16dp"
+            android:paddingTop="12dp"
+            android:paddingEnd="16dp"
+            android:paddingBottom="12dp"
             android:textColor="@android:color/black"
-            android:textSize="17sp"
-            android:textStyle="bold" />
+            android:textColorHint="#8A8374"
+            android:textSize="15sp" />
 
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="10dp"
-            android:gravity="center"
-            android:text="@string/pipeline_loading_hint"
-            android:textColor="#5F5848"
-            android:textSize="13sp" />
+        <Button
+            android:id="@+id/chat_send_button"
+            android:layout_width="72dp"
+            android:layout_height="50dp"
+            android:layout_marginStart="8dp"
+            android:background="@drawable/button_rounded_background"
+            android:enabled="false"
+            android:text="@string/chat_send"
+            android:textAllCaps="false"
+            android:textColor="@android:color/black"
+            android:textStyle="bold" />
     </LinearLayout>
-</FrameLayout>
+</LinearLayout>

@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginStart="42dp"
+    android:layout_marginBottom="16dp"
+    android:gravity="end"
+    android:orientation="vertical">
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginEnd="6dp"
+        android:layout_marginBottom="4dp"
+        android:text="@string/chat_you"
+        android:textColor="#655D4D"
+        android:textSize="11sp"
+        android:textStyle="bold" />
+
+    <com.school.museum.ui.AspectRatioFrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@drawable/chat_user_background"
+        android:padding="3dp">
+
+        <ImageView
+            android:id="@+id/chat_image"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:background="@android:color/white"
+            android:contentDescription="@string/chat_uploaded_artwork"
+            android:scaleType="fitCenter"
+            tools:src="@tools:sample/backgrounds/scenic" />
+    </com.school.museum.ui.AspectRatioFrameLayout>
+
+    <TextView
+        android:id="@+id/chat_image_caption"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="5dp"
+        android:layout_marginEnd="6dp"
+        android:textColor="#655D4D"
+        android:textSize="12sp"
+        tools:text="Please identify this artwork." />
+</LinearLayout>

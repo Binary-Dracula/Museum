@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -16,15 +17,17 @@ import kotlinx.coroutines.sync.withLock
         MuseumEntity::class,
         ArtworkEntity::class,
         KnowledgeChunkEntity::class,
-        RecognitionHistoryEntity::class
+        RecognitionHistoryEntity::class,
+        ChatMessageEntity::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = false
 )
 abstract class MuseumDatabase : RoomDatabase() {
     private val seedMutex = Mutex()
     abstract fun museumDao(): MuseumDao
     abstract fun recognitionHistoryDao(): RecognitionHistoryDao
+    abstract fun chatMessageDao(): ChatMessageDao
 
     suspend fun ensureSeeded(context: Context) = seedMutex.withLock {
         val dao = museumDao()
@@ -57,10 +60,35 @@ abstract class MuseumDatabase : RoomDatabase() {
                     context.applicationContext,
                     MuseumDatabase::class.java,
                     "museum_guide.db"
-                ).addCallback(SeedCallback(context.applicationContext))
+                ).addMigrations(MIGRATION_2_3)
+                    .addCallback(SeedCallback(context.applicationContext))
                     .fallbackToDestructiveMigration()
                     .build()
                     .also { INSTANCE = it }
+            }
+        }
+
+        private val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `chat_messages` (
+                        `id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        `history_id` INTEGER NOT NULL,
+                        `role` TEXT NOT NULL,
+                        `type` TEXT NOT NULL,
+                        `content` TEXT NOT NULL,
+                        `media_uri` TEXT,
+                        `created_at` INTEGER NOT NULL,
+                        FOREIGN KEY(`history_id`) REFERENCES `recognition_history`(`id`)
+                            ON UPDATE NO ACTION ON DELETE CASCADE
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_chat_messages_history_id` " +
+                        "ON `chat_messages` (`history_id`)"
+                )
             }
         }
     }

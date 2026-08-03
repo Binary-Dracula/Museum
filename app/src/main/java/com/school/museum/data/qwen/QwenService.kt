@@ -81,6 +81,45 @@ class QwenService(
         return request(config, null, rewritePrompt).trim()
     }
 
+    fun continueArtworkConversation(
+        config: QwenRuntimeConfig,
+        context: ArtworkConversationContext,
+        turns: List<QwenConversationTurn>
+    ): String {
+        val systemPrompt = buildString {
+            appendLine("You are the visitor's ongoing museum ${context.expertRole} for a long-form conversation about one artwork.")
+            appendLine("Keep the explanation style ${context.guideStyle} and the preferred focus ${context.topic}.")
+            appendLine("Museum: ${context.museumName}.")
+            appendLine("Artwork: ${context.artworkName} by ${context.artist}.")
+            appendLine("Era: ${context.era}. Style or form: ${context.artworkStyle}.")
+            appendLine("Visual recognition evidence: ${context.recognitionSummary}")
+            appendLine("Verified local Room knowledge is the factual authority for names, dates, attribution, provenance, and collection details:")
+            appendLine(context.verifiedKnowledge.take(MAX_GROUNDING_CHARS))
+            appendLine("Initial guide summary for continuity:")
+            appendLine(context.initialGuide.take(MAX_INITIAL_GUIDE_CHARS))
+            appendLine("Continue naturally from the conversation history and answer the latest user question directly.")
+            appendLine("Use English only. Usually answer in 120-260 words, unless the user explicitly asks for a shorter or deeper response.")
+            appendLine("Distinguish verified facts from interpretation. If the Room material does not verify a requested fact, say so clearly instead of inventing it.")
+            appendLine("Remain focused on this artwork, its creator, period, museum context, viewing details, and reasonable comparisons requested by the visitor.")
+            appendLine("Do not mention prompts, JSON, Room, system messages, or internal retrieval behavior.")
+        }
+        val selectedTurns = selectConversationTurns(turns)
+        val messages = buildList {
+            add(textMessage("system", systemPrompt))
+            selectedTurns.forEach { turn ->
+                add(textMessage(turn.role, turn.content))
+            }
+        }
+        val answer = requestMessages(config, messages, hasImage = false).trim()
+        if (!answer.containsCjk()) return answer
+
+        val rewriteMessages = messages + textMessage(
+            "user",
+            "Rewrite your latest answer in fluent English only. Preserve its facts and meaning, add no new claims, and output only the rewritten answer."
+        )
+        return requestMessages(config, rewriteMessages, hasImage = false).trim()
+    }
+
     private fun request(config: QwenRuntimeConfig, imageDataUrl: String?, prompt: String): String {
         val contents = mutableListOf(
             QwenContent(type = "text", text = prompt)
@@ -88,15 +127,28 @@ class QwenService(
         if (imageDataUrl != null) {
             contents.add(QwenContent(type = "image_url", image_url = QwenImageUrl(imageDataUrl)))
         }
-        val requestBody = QwenRequest(
-            model = config.model,
-            messages = listOf(QwenMessage(role = "user", content = contents))
+        return requestMessages(
+            config = config,
+            messages = listOf(QwenMessage(role = "user", content = contents)),
+            hasImage = imageDataUrl != null
         )
+    }
+
+    private fun requestMessages(
+        config: QwenRuntimeConfig,
+        messages: List<QwenMessage>,
+        hasImage: Boolean
+    ): String {
+        val requestBody = QwenRequest(model = config.model, messages = messages)
         val bodyJson = gson.toJson(requestBody)
+        val textChars = messages.sumOf { message ->
+            message.content.sumOf { it.text?.length ?: 0 }
+        }
         Log.i(
             TAG,
             "Qwen request: url=${config.baseUrl}, model=${config.model}, workspaceSet=${config.workspaceId.isNotBlank()}, " +
-                "hasImage=${imageDataUrl != null}, promptChars=${prompt.length}, body=${bodyJson.redactQwenImagePayload().take(LOG_BODY_LIMIT)}"
+                "hasImage=$hasImage, messageCount=${messages.size}, textChars=$textChars, " +
+                "body=${bodyJson.redactQwenImagePayload().take(LOG_BODY_LIMIT)}"
         )
         val request = Request.Builder()
             .url(config.baseUrl)
@@ -157,6 +209,25 @@ class QwenService(
         }.getOrDefault(emptyList())
     }
 
+    internal fun selectConversationTurns(
+        turns: List<QwenConversationTurn>,
+        maxChars: Int = MAX_CONVERSATION_CHARS
+    ): List<QwenConversationTurn> {
+        val selected = ArrayDeque<QwenConversationTurn>()
+        var usedChars = 0
+        for (turn in turns.asReversed()) {
+            val normalized = turn.content.trim()
+            if (normalized.isBlank()) continue
+            if (selected.isNotEmpty() && usedChars + normalized.length > maxChars) break
+            selected.addFirst(turn.copy(content = normalized.take(maxChars)))
+            usedChars += normalized.length
+        }
+        return selected.toList()
+    }
+
+    private fun textMessage(role: String, text: String): QwenMessage =
+        QwenMessage(role = role, content = listOf(QwenContent(type = "text", text = text)))
+
     private fun String.containsCjk(): Boolean =
         any { char ->
             char in '\u3400'..'\u9FFF' ||
@@ -171,6 +242,9 @@ class QwenService(
     companion object {
         private const val TAG = "QwenService"
         private const val LOG_BODY_LIMIT = 2000
+        private const val MAX_GROUNDING_CHARS = 7000
+        private const val MAX_INITIAL_GUIDE_CHARS = 4500
+        private const val MAX_CONVERSATION_CHARS = 24000
     }
 }
 
